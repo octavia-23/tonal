@@ -1,6 +1,6 @@
 # Tonal — Full-Stack GCam Preset Archive & XML/AGC Studio
 
-**Live demo:** [https://tonal-7jh7.onrender.com](https://tonal-7jh7.onrender.com) *(Render free tier — first request after idle may take ~50s to wake)*
+**Live demo:** [https://tonal-mauve.vercel.app](https://tonal-mauve.vercel.app) *(Vercel Edge CDN + Serverless Hono API + Neon Postgres — auto-deploys on every push to `main`)*
 
 Visual archive, live `.xml`/`.agc` config inspector, sensor-family device pooler, and deterministic cross-device look-transplant studio for modded Google Camera ports (**BigKaka AGC 8.4 / 8.8 / 9.1 / 9.2**, **Hasli LMC 8.3 / 8.4**, **BSG MGC 8.9 / 9.2**, **Shamim SGCam 8.4 / 8.5**).
 
