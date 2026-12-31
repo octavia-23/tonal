@@ -36,3 +36,4 @@ server/storage/*
 *.njsproj
 *.sln
 *.sw?
+.neon
