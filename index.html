@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-theme="graphite">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tonal — GCam Preset Archive &amp; XML/AGC Studio</title>
+    <meta
+      name="description"
+      content="Full-stack visual GCam preset archive, live .xml/.agc inspector, sensor-family device pooler, and deterministic cross-device look-transplant engine."
+    />
+    <meta property="og:title" content="Tonal — GCam Preset Archive &amp; XML/AGC Studio" />
+    <meta
+      property="og:description"
+      content="Inspect real community .xml/.agc configs, pool compatible camera sensors, and export clean device-safe looks across 11 GCam mods and 66 Android devices."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#181614" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      try {
+        var t = localStorage.getItem('tonal-theme')
+        if (t === 'graphite' || t === 'paper' || t === 'obsidian' || t === 'studio') {
+          document.documentElement.setAttribute('data-theme', t)
+        }
+      } catch (e) {}
+    </script>
+  </head>
+  <body class="antialiased selection:bg-[#EFEAE2] selection:text-[#181614]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

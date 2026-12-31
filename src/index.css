@@ -1,0 +1,277 @@
+@import "tailwindcss";
+
+/* ─── Default / Paper (Warm Archival Stone Light) ─── */
+:root,
+[data-theme="paper"] {
+  --bg-canvas: #F6F3EE;
+  --bg-header: rgba(246, 243, 238, 0.88);
+  --bg-section-alt: rgba(239, 234, 226, 0.82);
+  --bg-darkroom: #11100E;
+  --bg-footer: #F1ECE4;
+  --bg-card: #FFFFFF;
+  --bg-card-elevated: #FAF8F5;
+  --bg-subtle: #EDE8E0;
+  --bg-input: rgba(255, 255, 255, 0.84);
+  --bg-modal-overlay: rgba(24, 22, 20, 0.55);
+
+  --border-hairline: #E3DDD3;
+  --border-strong: #D4CCC0;
+
+  --ink-primary: #181614;
+  --ink-secondary: #665F57;
+  --ink-tertiary: #8E867C;
+  --ink-on-pill: #F6F3EE;
+
+  --accent: #9C5230;
+  --accent-curve: #9C5230;
+  --curve-grid: #EFEAE2;
+  --curve-stock: #B5ADA2;
+
+  --pill-bg: #181614;
+  --pill-bg-hover: #2F2B27;
+
+  /* Glass Folder Surfaces */
+  --folder-milk-back: rgba(232, 226, 215, 0.96);
+  --folder-milk-border: #DCD4C7;
+  --folder-milk-flap: rgba(255, 255, 255, 0.64);
+  --folder-milk-flap-border: rgba(255, 255, 255, 0.78);
+  --folder-milk-ink: #181614;
+  --folder-milk-muted: #665F57;
+
+  --folder-smoke-back: rgba(36, 32, 28, 0.96);
+  --folder-smoke-border: rgba(255, 255, 255, 0.14);
+  --folder-smoke-flap: rgba(24, 21, 18, 0.72);
+  --folder-smoke-flap-border: rgba(255, 255, 255, 0.18);
+  --folder-smoke-ink: #F5F0E8;
+  --folder-smoke-muted: #B8B0A6;
+
+  --shadow-card: 0 14px 36px -18px rgba(24, 22, 20, 0.18);
+  --shadow-hero: 0 32px 85px -30px rgba(24, 22, 20, 0.38);
+  --display-tracking: -0.038em;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+  --font-display: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+/* ─── Graphite (Lightroom Proofing Matte — Warm Neutral Dark) ─── */
+[data-theme="graphite"] {
+  --bg-canvas: #181614;
+  --bg-header: rgba(24, 22, 20, 0.86);
+  --bg-section-alt: #1F1D1A;
+  --bg-darkroom: #0D0C0B;
+  --bg-footer: #141210;
+  --bg-card: #211E1B;
+  --bg-card-elevated: #26231F;
+  --bg-subtle: #2A2622;
+  --bg-input: rgba(255, 248, 238, 0.06);
+  --bg-modal-overlay: rgba(6, 5, 4, 0.72);
+
+  --border-hairline: rgba(255, 248, 238, 0.09);
+  --border-strong: rgba(255, 248, 238, 0.18);
+
+  --ink-primary: #EFEAE2;
+  --ink-secondary: #ABA398;
+  --ink-tertiary: #7D766D;
+  --ink-on-pill: #181614;
+
+  --accent: #D2A474;
+  --accent-curve: #D2A474;
+  --curve-grid: rgba(255, 248, 238, 0.07);
+  --curve-stock: rgba(255, 248, 238, 0.28);
+
+  --pill-bg: #EFEAE2;
+  --pill-bg-hover: #FFFFFF;
+
+  --folder-milk-back: rgba(45, 41, 37, 0.96);
+  --folder-milk-border: rgba(255, 248, 238, 0.14);
+  --folder-milk-flap: rgba(58, 53, 47, 0.62);
+  --folder-milk-flap-border: rgba(255, 248, 238, 0.16);
+  --folder-milk-ink: #EFEAE2;
+  --folder-milk-muted: #B0A89D;
+
+  --folder-smoke-back: rgba(26, 23, 20, 0.98);
+  --folder-smoke-border: rgba(255, 248, 238, 0.12);
+  --folder-smoke-flap: rgba(18, 16, 14, 0.76);
+  --folder-smoke-flap-border: rgba(255, 248, 238, 0.15);
+  --folder-smoke-ink: #F5F0E8;
+  --folder-smoke-muted: #A39B91;
+
+  --shadow-card: 0 18px 42px -20px rgba(0, 0, 0, 0.65);
+  --shadow-hero: 0 36px 90px -28px rgba(0, 0, 0, 0.78);
+  --display-tracking: -0.03em;
+}
+
+/* ─── Obsidian (Leica OLED Dark — Quiet Monochrome Silver Accent) ─── */
+[data-theme="obsidian"] {
+  --bg-canvas: #0B0A09;
+  --bg-header: rgba(11, 10, 9, 0.86);
+  --bg-section-alt: #100F0E;
+  --bg-darkroom: #050504;
+  --bg-footer: #080706;
+  --bg-card: #131210;
+  --bg-card-elevated: #181614;
+  --bg-subtle: #1D1B18;
+  --bg-input: rgba(255, 252, 247, 0.05);
+  --bg-modal-overlay: rgba(0, 0, 0, 0.82);
+
+  --border-hairline: rgba(255, 252, 247, 0.085);
+  --border-strong: rgba(255, 252, 247, 0.17);
+
+  --ink-primary: #F2EEE7;
+  --ink-secondary: #A19A90;
+  --ink-tertiary: #6F6962;
+  --ink-on-pill: #0B0A09;
+
+  --accent: #D6CFC5;
+  --accent-curve: #E4DED5;
+  --curve-grid: rgba(255, 252, 247, 0.06);
+  --curve-stock: rgba(255, 252, 247, 0.25);
+
+  --pill-bg: #F2EEE7;
+  --pill-bg-hover: #FFFFFF;
+
+  --folder-milk-back: rgba(30, 28, 25, 0.98);
+  --folder-milk-border: rgba(255, 252, 247, 0.11);
+  --folder-milk-flap: rgba(36, 33, 30, 0.68);
+  --folder-milk-flap-border: rgba(255, 252, 247, 0.14);
+  --folder-milk-ink: #F2EEE7;
+  --folder-milk-muted: #A19A90;
+
+  --folder-smoke-back: rgba(18, 17, 15, 0.98);
+  --folder-smoke-border: rgba(255, 252, 247, 0.1);
+  --folder-smoke-flap: rgba(10, 9, 8, 0.8);
+  --folder-smoke-flap-border: rgba(255, 252, 247, 0.12);
+  --folder-smoke-ink: #F2EEE7;
+  --folder-smoke-muted: #908A81;
+
+  --shadow-card: 0 22px 50px -22px rgba(0, 0, 0, 0.9);
+  --shadow-hero: 0 40px 100px -24px rgba(0, 0, 0, 0.92);
+  --display-tracking: -0.028em;
+}
+
+/* ─── Studio 18% (Capture One Pro Neutral Proofing Gray) ─── */
+[data-theme="studio"] {
+  --bg-canvas: #2B2926;
+  --bg-header: rgba(43, 41, 38, 0.88);
+  --bg-section-alt: #322F2C;
+  --bg-darkroom: #1A1917;
+  --bg-footer: #252320;
+  --bg-card: #35322E;
+  --bg-card-elevated: #3B3833;
+  --bg-subtle: #403C37;
+  --bg-input: rgba(255, 248, 238, 0.08);
+  --bg-modal-overlay: rgba(14, 13, 12, 0.7);
+
+  --border-hairline: rgba(255, 248, 238, 0.11);
+  --border-strong: rgba(255, 248, 238, 0.22);
+
+  --ink-primary: #F4EFE8;
+  --ink-secondary: #C2BAB0;
+  --ink-tertiary: #968E84;
+  --ink-on-pill: #23211E;
+
+  --accent: #DDB180;
+  --accent-curve: #DDB180;
+  --curve-grid: rgba(255, 248, 238, 0.09);
+  --curve-stock: rgba(255, 248, 238, 0.32);
+
+  --pill-bg: #F4EFE8;
+  --pill-bg-hover: #FFFFFF;
+
+  --folder-milk-back: rgba(66, 62, 56, 0.95);
+  --folder-milk-border: rgba(255, 248, 238, 0.16);
+  --folder-milk-flap: rgba(78, 73, 66, 0.62);
+  --folder-milk-flap-border: rgba(255, 248, 238, 0.2);
+  --folder-milk-ink: #F4EFE8;
+  --folder-milk-muted: #CBC3B9;
+
+  --folder-smoke-back: rgba(34, 31, 28, 0.96);
+  --folder-smoke-border: rgba(255, 248, 238, 0.14);
+  --folder-smoke-flap: rgba(26, 24, 21, 0.74);
+  --folder-smoke-flap-border: rgba(255, 248, 238, 0.16);
+  --folder-smoke-ink: #F5F0E8;
+  --folder-smoke-muted: #B8B0A6;
+
+  --shadow-card: 0 18px 40px -20px rgba(0, 0, 0, 0.5);
+  --shadow-hero: 0 36px 85px -28px rgba(0, 0, 0, 0.65);
+  --display-tracking: -0.031em;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+
+  .font-serif-display {
+    font-family: var(--font-display);
+    font-weight: 500;
+    letter-spacing: var(--display-tracking);
+    font-size-adjust: 0.49;
+  }
+
+  .font-serif-display em,
+  .font-serif-display.italic {
+    font-style: normal;
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.pressable {
+  transition: transform 140ms var(--ease-fluid), background-color 180ms ease, color 180ms ease, border-color 180ms ease, opacity 180ms ease;
+}
+
+.pressable:active {
+  transform: scale(0.97);
+}
+
+.card-lift {
+  transition: transform 240ms var(--ease-fluid), box-shadow 240ms var(--ease-fluid), border-color 200ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-card);
+    border-color: var(--border-strong);
+  }
+}
+
+.thin-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .card-lift:hover {
+    transform: none;
+  }
+  .pressable:active {
+    transform: none;
+  }
+}

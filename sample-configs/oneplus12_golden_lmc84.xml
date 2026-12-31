@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="pref_device_model_key">OnePlus 12</string>
+    <string name="pref_aux_main_id_key">0</string>
+    <string name="pref_aux_uw_id_key">2</string>
+    <string name="pref_aux_tele_id_key">3</string>
+    <string name="pref_noise_model_key">LYT808_OP12_v3</string>
+    <string name="lib_sharpness_key">580</string>
+    <string name="lib_saturation_key">820</string>
+    <string name="lib_contrast_key">1100</string>
+    <string name="lib_luma_a_key">850</string>
+    <string name="lib_chroma_a_key">1240</string>
+    <string name="lib_shadows_key">840</string>
+    <string name="lib_highlight_key">930</string>
+    <string name="lib_awb_warmth_key">1075</string>
+    <string name="lib_grain_key">0.09</string>
+    <string name="pref_hdr_frames_key">16</string>
+    <string name="lib_tone_curve_points">0.000:0.014,0.160:0.115,0.460:0.445,0.760:0.755,1.000:0.945</string>
+</map>

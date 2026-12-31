@@ -1,0 +1,12 @@
+node_modules
+dist
+data
+.git
+.env
+.env.*
+!.env.example
+server/storage/*
+!server/storage/adapter.ts
+tests
+*.log
+.DS_Store

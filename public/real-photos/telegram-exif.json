@@ -1,0 +1,467 @@
+{
+  "tg_m24v12_lake_pier.jpg": {
+    "device": "Xiaomi 2304FPN6DC",
+    "focalLength": "117mm eq.",
+    "aperture": "f/3",
+    "shutter": "1/590s",
+    "iso": "45",
+    "software": "Adobe Lightroom 9.2.2 (Android)",
+    "editedExternally": true
+  },
+  "tg_litmax_cyan_wall.jpg": {
+    "device": "Xiaomi M2012K11AG",
+    "focalLength": "25mm eq.",
+    "aperture": "f/1.79",
+    "shutter": "1/3333s",
+    "iso": "51",
+    "software": "HDR+ 1.0.585804401ndh",
+    "editedExternally": false
+  },
+  "tg_drsb114_milkyway.jpg": {
+    "device": "Xiaomi 24069PC21I",
+    "focalLength": "26mm eq.",
+    "aperture": "f/1.59",
+    "shutter": "16s",
+    "iso": "1742",
+    "software": "HDR+ 1.0.585804401nlh",
+    "editedExternally": false
+  },
+  "tg_swanky1_clouds.jpg": {
+    "device": "Xiaomi Redmi Note 9 Pro Max",
+    "focalLength": "25mm eq.",
+    "aperture": "f/1.89",
+    "shutter": "1/726s",
+    "iso": "73",
+    "software": "HDR+ 1.0.414775603ndr",
+    "editedExternally": false
+  },
+  "tg_swanky2_colonnade.jpg": {
+    "device": "Xiaomi Redmi Note 9 Pro Max",
+    "focalLength": "25mm eq.",
+    "aperture": "f/1.89",
+    "shutter": "1/1522s",
+    "iso": "87",
+    "software": "HDR+ 1.0.414775603ndr",
+    "editedExternally": false
+  },
+  "tg_infinity13_rooftop.jpg": {
+    "device": "Xiaomi M2012K11AG",
+    "focalLength": "25mm eq.",
+    "aperture": "f/1.79",
+    "shutter": "1/1429s",
+    "iso": "52",
+    "software": "HDR+ 1.0.571039013ndh",
+    "editedExternally": false
+  },
+  "tg_joqz1_red_snow_car.jpg": {
+    "device": "Xiaomi Mi Note 10 Pro",
+    "focalLength": "92mm eq.",
+    "aperture": "f/2",
+    "shutter": "1/192s",
+    "iso": "88",
+    "software": "HDR+ 1.0.585804401zdr",
+    "editedExternally": false
+  },
+  "tg_hac_snow_night.jpg": null,
+  "tg_alioth15_moon_palms.jpg": null,
+  "tg_ace_golden_cats.jpg": null,
+  "tg_ace_macro_fly.jpg": null,
+  "tg_ace_kitten.jpg": null,
+  "tg_drsb119_cockpit.jpg": {
+    "device": "Xiaomi 24069PC21G",
+    "focalLength": "26mm eq.",
+    "aperture": "f/1.59",
+    "shutter": "1/154s",
+    "iso": "39",
+    "software": "HDR+ 1.0.585804401zdh",
+    "editedExternally": false
+  },
+  "tg_joqz4_night_alley.jpg": {
+    "device": "Xiaomi M2012K11AG",
+    "focalLength": "26mm eq.",
+    "aperture": "f/1.79",
+    "shutter": "1/50s",
+    "iso": "2406",
+    "software": "HDR+ 1.0.585804401zdr",
+    "editedExternally": false
+  },
+  "tg_rc5_park_bins.jpg": {
+    "device": "Xiaomi M2012K11AG",
+    "focalLength": "26mm eq.",
+    "aperture": "f/1.79",
+    "shutter": "1/269s",
+    "iso": "41",
+    "software": "HDR+ 1.0.514217843zdh",
+    "editedExternally": false
+  },
+  "tg_ironhrt11_mug_plant.jpg": {
+    "device": "Google M2012K11AG",
+    "focalLength": "25mm eq.",
+    "aperture": "f/1.79",
+    "shutter": "1/33s",
+    "iso": "2400",
+    "software": "HDR+ 1.0.514217843zdh",
+    "editedExternally": false
+  },
+  "flag_x13u_m24v12_alpine_cabin.jpg": {
+    "device": "Xiaomi 2304FPN6DC",
+    "focalLength": "117mm eq.",
+    "aperture": "f/3",
+    "shutter": "1/750s",
+    "iso": "45",
+    "software": "Adobe Lightroom 9.2.2 (Android)",
+    "editedExternally": true
+  },
+  "flag_s24u_overnoise_night_jdm.jpg": {
+    "device": "samsung SM-S928B",
+    "focalLength": "19mm",
+    "aperture": null,
+    "shutter": "1/24s",
+    "iso": "2056",
+    "software": "HDR+ 1.0.585804401zdy",
+    "editedExternally": false
+  },
+  "flag_egoist_iridescent_sunset.jpg": {
+    "device": "samsung SM-S938B",
+    "focalLength": "113mm eq.",
+    "aperture": "f/3.4",
+    "shutter": "1/16949s",
+    "iso": "28",
+    "software": "HDR+ 1.0.EGOISTnd",
+    "editedExternally": false
+  },
+  "flag_s25u_egoist_tree_night.jpg": {
+    "device": "samsung SM-S938B",
+    "focalLength": "22mm eq.",
+    "aperture": "f/1.7",
+    "shutter": "1/11s",
+    "iso": "64",
+    "software": "HDR+ 1.0.EGOISTnd",
+    "editedExternally": false
+  },
+  "flag_op12_m24v13f_dusk_tower.jpg": {
+    "device": "OnePlus OnePlus 12",
+    "focalLength": "71mm eq.",
+    "aperture": "f/2.6",
+    "shutter": "1/33s",
+    "iso": "3439",
+    "software": "HDR+ 1.0.585804401zdy",
+    "editedExternally": false
+  },
+  "flag_s23u_java53m_willows.jpg": {
+    "device": "samsung SM-S948B",
+    "focalLength": "113mm eq.",
+    "aperture": "f/2.9",
+    "shutter": "1/172s",
+    "iso": "25",
+    "software": "HDR+ 1.0.585804401ndy",
+    "editedExternally": false
+  },
+  "flag_s23u_java53n_courtyard.jpg": {
+    "device": "samsung SM-S948B",
+    "focalLength": "113mm eq.",
+    "aperture": "f/2.9",
+    "shutter": "1/101s",
+    "iso": "43",
+    "software": "HDR+ 1.0.585804401zdy",
+    "editedExternally": false
+  },
+  "flag_s23u_overnoise12_courtyard.jpg": {
+    "device": "samsung SM-S948B",
+    "focalLength": "113mm eq.",
+    "aperture": "f/2.9",
+    "shutter": "1/100s",
+    "iso": "37",
+    "software": "HDR+ 1.0.514217843ndh",
+    "editedExternally": false
+  },
+  "flag_s23u_java53s_postbox.jpg": {
+    "device": "samsung SM-S918B",
+    "focalLength": "22mm eq.",
+    "aperture": "f/1.7",
+    "shutter": "1/1667s",
+    "iso": "47",
+    "software": "HDR+ 1.0.585804401nly",
+    "editedExternally": false
+  },
+  "flag_s24u_overnoise11_snow5x.jpg": {
+    "device": "samsung SM-S928B",
+    "focalLength": "61mm eq.",
+    "aperture": "f/2.4",
+    "shutter": "1/5000s",
+    "iso": "72",
+    "software": "HDR+ 1.0.514217843zdh",
+    "editedExternally": false
+  },
+  "flag_op12_bnnn88_mainecoon.jpg": null,
+  "flag_op12_carlos5_tabby.jpg": null,
+  "flag_op12_balanced_swing_lake.jpg": {
+    "device": "OnePlus OnePlus 12",
+    "focalLength": "14mm eq.",
+    "aperture": "f/2.2",
+    "shutter": "1/714s",
+    "iso": "95",
+    "software": "HDR+ 1.0.571039013zdh",
+    "editedExternally": false
+  },
+  "flag_x14u_m24_flower_macro.jpg": null,
+  "flag_x14u_m24_lichen_macro.jpg": null,
+  "flag_x14u_m24_moss_web.jpg": null,
+  "tg2_np2_nfs_bird.jpg": {
+    "device": "Nothing Phone (2)",
+    "focalLength": "24mm eq.",
+    "aperture": "f/1.88",
+    "shutter": "1/2500s",
+    "iso": "44",
+    "software": "HDR+ 1.0.585804401zdh",
+    "editedExternally": false
+  },
+  "tg2_p9_12mp3_pond.jpg": {
+    "device": "Google Pixel 9",
+    "focalLength": "25mm eq.",
+    "aperture": "f/1.68",
+    "shutter": "1/833s",
+    "iso": "21",
+    "software": "HDR+ 1.0.J0qZ96xxxzd",
+    "editedExternally": false
+  },
+  "tg2_p9_12mp3_wildflower.jpg": {
+    "device": "Google Pixel 9",
+    "focalLength": "25mm eq.",
+    "aperture": "f/1.68",
+    "shutter": "1/3333s",
+    "iso": "20",
+    "software": "HDR+ 1.0.J0qZ96xxxzd",
+    "editedExternally": false
+  },
+  "tg2_p9_12mp3_dog.jpg": {
+    "device": "Google Pixel 9",
+    "focalLength": "25mm eq.",
+    "aperture": "f/1.68",
+    "shutter": "1/667s",
+    "iso": "23",
+    "software": "HDR+ 1.0.J0qZ96xxxzd",
+    "editedExternally": false
+  },
+  "tg2_p9_petr_sunset.jpg": {
+    "device": "Google Pixel 9",
+    "focalLength": "25mm eq.",
+    "aperture": "f/1.68",
+    "shutter": "1/143s",
+    "iso": "69",
+    "software": "HDR+ 1.0.J0qZ96xxxzd",
+    "editedExternally": false
+  },
+  "tg2_p9_allinone_beagle.jpg": {
+    "device": "Google Pixel 9",
+    "focalLength": "25mm eq.",
+    "aperture": "f/1.68",
+    "shutter": "1/152s",
+    "iso": "21",
+    "software": "HDR+ 1.0.695519190zd",
+    "editedExternally": false
+  },
+  "tg2_op13_volcarona_lego1.jpg": {
+    "device": "OnePlus 13 (CPH2653)",
+    "focalLength": "73mm eq.",
+    "aperture": "f/2.6",
+    "shutter": "1/62s",
+    "iso": "4639",
+    "software": "HDR+ 1.0.585804401zd",
+    "editedExternally": false
+  },
+  "tg2_op13_volcarona_lego2.jpg": {
+    "device": "OnePlus 13 (CPH2653)",
+    "focalLength": "73mm eq.",
+    "aperture": "f/2.6",
+    "shutter": "1/65s",
+    "iso": "4641",
+    "software": "HDR+ 1.0.585804401zd",
+    "editedExternally": false
+  },
+  "tg2_op13_crf14_traffic.jpg": {
+    "device": "OnePlus 13",
+    "focalLength": "23mm eq.",
+    "aperture": "f/1.6",
+    "shutter": "1/33s",
+    "iso": "170",
+    "software": "HDR+",
+    "editedExternally": false
+  },
+  "tg2_f7_kazzbich_night1.jpg": {
+    "device": "Xiaomi 25053RT47C (POCO F7)",
+    "focalLength": "26mm eq.",
+    "aperture": "f/1.5",
+    "shutter": "1/2s",
+    "iso": "1155",
+    "software": "Adobe Lightroom 11.2.3 (Android)",
+    "editedExternally": true
+  },
+  "tg2_f7_kazzbich_night2.jpg": {
+    "device": "Xiaomi 25053RT47C (POCO F7)",
+    "focalLength": "26mm eq.",
+    "aperture": "f/1.5",
+    "shutter": "1/2s",
+    "iso": "729",
+    "software": "Adobe Lightroom 11.2.3 (Android)",
+    "editedExternally": true
+  },
+  "tg2_f7_xmage_street.jpg": {
+    "device": "Xiaomi 25053PC47G (POCO F7)",
+    "focalLength": "26mm eq.",
+    "aperture": "f/1.5",
+    "shutter": "1/10000s",
+    "iso": "50",
+    "software": "HDR+ 1.0.514217843ndh",
+    "editedExternally": false
+  },
+  "tg2_f7_xmage_sink.jpg": {
+    "device": "Xiaomi 25053PC47G (POCO F7)",
+    "focalLength": "26mm eq.",
+    "aperture": "f/1.5",
+    "shutter": "1/60s",
+    "iso": "216",
+    "software": "HDR+ 1.0.514217843ndh",
+    "editedExternally": false
+  },
+  "tg2_np2a_naturalc_basil.jpg": null,
+  "tg2_np3a_c6b_droplets.jpg": {
+    "device": "Nothing Phone (3a) (A059)",
+    "focalLength": "24mm eq.",
+    "aperture": "f/1.88",
+    "shutter": "1/294s",
+    "iso": "50",
+    "software": "HDR+ 1.0.585804401ndh",
+    "editedExternally": false
+  },
+  "tg2_np3a_c6b_canal.jpg": null,
+  "tg3_rn13p_sunset.jpg": null,
+  "tg3_rn13p_droplets.jpg": null,
+  "tg3_p7a_maxdetail_cat.jpg": {
+    "device": "Google Pixel 7a",
+    "focalLength": "25mm eq.",
+    "aperture": "f/1.89",
+    "shutter": "1/13s",
+    "iso": "1049",
+    "software": "HDR+ 1.0.585804401ndh",
+    "editedExternally": false
+  },
+  "tg3_x14_chito_lab.jpg": {
+    "device": "Xiaomi 14 (23127PN0CG)",
+    "focalLength": "23mm eq.",
+    "aperture": "f/1.6",
+    "shutter": "1/58s",
+    "iso": "129",
+    "software": "HDR+ 1.0.514217843ndh",
+    "editedExternally": false
+  },
+  "tg3_x14_antykat_wetland.jpg": {
+    "device": "Xiaomi 14 (23127PN0CG)",
+    "focalLength": "23mm eq.",
+    "aperture": "f/1.6",
+    "shutter": "1/476s",
+    "iso": "50",
+    "software": "HDR+ 1.0.514217843ndh",
+    "editedExternally": false
+  },
+  "tg3_x6p_pure_scooter.jpg": {
+    "device": "POCO X6 Pro (2311DRK48G)",
+    "focalLength": "25mm eq.",
+    "aperture": "f/1.7",
+    "shutter": "1/714s",
+    "iso": "33",
+    "software": "HDR+ 1.0.585804401zdh",
+    "editedExternally": false
+  },
+  "tg3_x6p_pure_coffee.jpg": {
+    "device": "POCO X6 Pro (2311DRK48I)",
+    "focalLength": "25mm eq.",
+    "aperture": "f/1.7",
+    "shutter": "1/100s",
+    "iso": "40",
+    "software": "HDR+ 1.0.585804401zdh",
+    "editedExternally": false
+  },
+  "tg3_x7p_maxd_stars.jpg": {
+    "device": "POCO X7 Pro (2412DPC0AG)",
+    "focalLength": "26mm eq.",
+    "aperture": "f/1.5",
+    "shutter": "1s",
+    "iso": "812",
+    "software": "HDR+ 1.0.HugoN-MD-nd",
+    "editedExternally": false
+  },
+  "tg3_x7p_maxd_fan.jpg": {
+    "device": "POCO X7 Pro (2412DPC0AG)",
+    "focalLength": "26mm eq.",
+    "aperture": "f/1.5",
+    "shutter": "1/3s",
+    "iso": "64",
+    "software": "HDR+ 1.0.HugoN-MD-nd",
+    "editedExternally": false
+  },
+  "tg3_x13_antykat_night.jpg": {
+    "device": "Xiaomi 13 (2211133G)",
+    "focalLength": "23mm eq.",
+    "aperture": "f/1.8",
+    "shutter": "4s",
+    "iso": "3610",
+    "software": "HDR+ 1.0.514217843nlh",
+    "editedExternally": false
+  },
+  "tg3_x13_lhcolor_stars.jpg": {
+    "device": "Xiaomi 13 (2211133G)",
+    "focalLength": "23mm eq.",
+    "aperture": "f/1.8",
+    "shutter": "16s",
+    "iso": "885",
+    "software": "HDR+ GOO.514217843nlh",
+    "editedExternally": false
+  },
+  "tg3_op11_carlos_cactus1.jpg": {
+    "device": "OnePlus 11 (CPH2449)",
+    "focalLength": "14mm eq.",
+    "aperture": "f/2.2",
+    "shutter": "1/1429s",
+    "iso": "111",
+    "software": "HDR+ 1.0.585804401zdh",
+    "editedExternally": false
+  },
+  "tg3_op11_carlos_cactus2.jpg": {
+    "device": "OnePlus 11 (CPH2449)",
+    "focalLength": "14mm eq.",
+    "aperture": "f/2.2",
+    "shutter": "1/1429s",
+    "iso": "76",
+    "software": "HDR+ 1.0.585804401zdh",
+    "editedExternally": false
+  },
+  "tg3_op13r_volcarona_cafe.jpg": {
+    "device": "OnePlus 13R",
+    "focalLength": "24mm eq.",
+    "aperture": "f/1.88",
+    "shutter": "1/20s",
+    "iso": "1043",
+    "software": "AGC 2.1.0",
+    "editedExternally": false
+  },
+  "tg3_x12_cupid_bougainvillea.jpg": {
+    "device": "Xiaomi 12 (2201123G)",
+    "focalLength": "24mm eq.",
+    "aperture": "f/1.9",
+    "shutter": "1/400s",
+    "iso": "50",
+    "software": "Adobe Lightroom 11.4.5 (Android)",
+    "editedExternally": true
+  },
+  "tg3_s25_kfg_cat.jpg": null,
+  "tg3_s20fe_kfg_sunset.jpg": {
+    "device": "Galaxy S20 FE 5G (SM-G781B)",
+    "focalLength": "26mm eq.",
+    "aperture": "f/1.8",
+    "shutter": "Auto",
+    "iso": "41",
+    "software": "HDR+ 1.0.EGOISTnd",
+    "editedExternally": false
+  }
+}
