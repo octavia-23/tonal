@@ -2,6 +2,7 @@ services:
   - type: web
     name: tonal
     runtime: docker
+    region: virginia
     plan: free
     autoDeploy: true
     healthCheckPath: /api/health

@@ -189,10 +189,13 @@ describe('Storage Path Security', () => {
 describe('Hono API Integration (In-Memory SQLite)', () => {
   const prevUploadDir = process.env.UPLOAD_DIR
   const tmpUploadDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tonal-test-uploads-'))
+  let sharedApp: Awaited<ReturnType<typeof createApiApp>>
 
-  beforeAll(() => {
+  beforeAll(async () => {
     process.env.UPLOAD_DIR = tmpUploadDir
-  })
+    const db = openDatabase(':memory:')
+    sharedApp = await createApiApp(db)
+  }, 60_000)
 
   afterAll(() => {
     if (prevUploadDir === undefined) delete process.env.UPLOAD_DIR
@@ -201,8 +204,7 @@ describe('Hono API Integration (In-Memory SQLite)', () => {
   })
 
   async function setupApp() {
-    const db = openDatabase(':memory:')
-    return createApiApp(db)
+    return sharedApp
   }
 
   it('serves health, devices, sensor pools, ports, and clusters', async () => {
@@ -230,8 +232,11 @@ describe('Hono API Integration (In-Memory SQLite)', () => {
     const allRes = await (await app.request('/api/presets')).json()
     const firstId = allRes.presets[0].id
     const secondId = allRes.presets[1].id
+    // List endpoint omits rawLibpatcher to shrink initial payload by ~35%
+    expect(Object.keys(allRes.presets[0].rawLibpatcher).length).toBe(0)
 
     const detail = await (await app.request(`/api/presets/${firstId}`)).json()
+    expect(Object.keys(detail.preset.rawLibpatcher).length).toBeGreaterThan(0)
     expect(detail.similarPresets.length).toBeGreaterThan(0)
     expect(detail.pooledDevices.length).toBeGreaterThan(0)
     const beforeDl = detail.preset.downloadsCount

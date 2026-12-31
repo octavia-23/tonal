@@ -106,7 +106,7 @@ function formatDownloads(n: number): string {
   return String(n)
 }
 
-function rowToPreset(r: PresetRow) {
+function rowToPreset(r: PresetRow, includeRawKeys = true) {
   return {
     id: r.id,
     slug: r.slug,
@@ -120,12 +120,12 @@ function rowToPreset(r: PresetRow) {
     port: r.port_name,
     sourceDeviceId: r.source_device_id,
     compatibility: JSON.parse(r.compatibility_json) as string[],
-    downloadsCount: r.downloads,
-    downloads: formatDownloads(r.downloads),
+    downloadsCount: Number(r.downloads),
+    downloads: formatDownloads(Number(r.downloads)),
     updatedAt: r.updated_at,
     aspectRatio: r.aspect_ratio,
-    width: r.width,
-    height: r.height,
+    width: Number(r.width),
+    height: Number(r.height),
     beforeSrc: r.before_src,
     afterSrc: r.after_src,
     description: r.description,
@@ -133,12 +133,20 @@ function rowToPreset(r: PresetRow) {
     exif: JSON.parse(r.exif_json),
     curve: JSON.parse(r.curve_json) as ToneCurvePoint[],
     params: JSON.parse(r.params_json),
-    rawLibpatcher: JSON.parse(r.look_keys_json) as Record<string, string>,
+    rawLibpatcher: includeRawKeys && r.look_keys_json ? (JSON.parse(r.look_keys_json) as Record<string, string>) : {},
     lookVector: JSON.parse(r.look_vector_json) as LookVector,
     lutReference: r.lut_reference,
     rawConfigUrl: r.raw_config_filename?.startsWith('/real-configs/') ? r.raw_config_filename : null,
   }
 }
+
+const PRESET_LIST_COLUMNS = `
+  id, slug, title, subtitle, category, style_cluster, author, version,
+  port_id, port_name, source_device_id, compatibility_json, downloads,
+  updated_at, aspect_ratio, width, height, before_src, after_src,
+  description, tags_json, exif_json, curve_json, params_json,
+  '' as look_keys_json, look_vector_json, lut_reference, raw_config_filename
+`
 
 function slugify(text: string): string {
   return text
@@ -206,6 +214,27 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
   const uploadLimiter = createRateLimiter(20, 60_000)
   const authLimiter = createRateLimiter(20, 60_000)
 
+  // Short-TTL in-memory cache for read-heavy endpoints (eliminates repeated Neon round trips)
+  const responseCache = new Map<string, { expiresAt: number; payload: unknown }>()
+  function getCached<T>(key: string): T | null {
+    const entry = responseCache.get(key)
+    if (!entry) return null
+    if (entry.expiresAt < Date.now()) {
+      responseCache.delete(key)
+      return null
+    }
+    return entry.payload as T
+  }
+  function setCached(key: string, payload: unknown, ttlMs = 60_000): void {
+    if (responseCache.size > 200) responseCache.clear()
+    responseCache.set(key, { expiresAt: Date.now() + ttlMs, payload })
+  }
+  function invalidatePresetCache(): void {
+    for (const k of responseCache.keys()) {
+      if (k.startsWith('presets:')) responseCache.delete(k)
+    }
+  }
+
   // ─── Health ───
   app.get('/api/health', async (c) => {
     const [devices, presets, ports] = await Promise.all([
@@ -226,8 +255,11 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
 
   // ─── Ports ───
   app.get('/api/ports', async (c) => {
+    c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=300')
+    const cached = getCached<{ ports: unknown[] }>('ports:all')
+    if (cached) return c.json(cached)
     const rows = await db.query<Record<string, unknown>>('SELECT * FROM ports ORDER BY name ASC')
-    return c.json({
+    const payload = {
       ports: rows.map((r) => ({
         id: r.id,
         name: r.name,
@@ -242,12 +274,18 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
         minAndroid: r.min_android,
         downloadUrl: r.download_url,
       })),
-    })
+    }
+    setCached('ports:all', payload, 300_000)
+    return c.json(payload)
   })
 
   // ─── Devices & Pooling ───
   app.get('/api/devices', async (c) => {
+    c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=300')
     const sensorFamily = c.req.query('sensorFamily')
+    const cacheKey = `devices:${sensorFamily || 'all'}`
+    const cached = getCached(cacheKey)
+    if (cached) return c.json(cached)
     const rows = sensorFamily
       ? await db.query<DeviceRow>('SELECT * FROM devices WHERE sensor_family = ? ORDER BY release_year DESC, name ASC', [sensorFamily])
       : await db.query<DeviceRow>('SELECT * FROM devices ORDER BY sensor_family ASC, release_year DESC, name ASC')
@@ -269,10 +307,12 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
       }
     }
 
-    return c.json({
+    const payload = {
       devices,
       sensorPools: Array.from(familyMap.values()),
-    })
+    }
+    setCached(cacheKey, payload, 300_000)
+    return c.json(payload)
   })
 
   app.get('/api/devices/:id/pool', async (c) => {
@@ -292,7 +332,7 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
 
     const presetRows = await db.query<PresetRow>('SELECT * FROM presets ORDER BY downloads DESC, id ASC')
     const compatiblePresets = presetRows
-      .map(rowToPreset)
+      .map((r) => rowToPreset(r))
       .filter((p) =>
         p.sourceDeviceId === target.id ||
         p.compatibility.some((name) => siblingNames.has(name)),
@@ -304,7 +344,7 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
   // ─── Style Clusters ───
   app.get('/api/clusters', async (c) => {
     const rows = await db.query<PresetRow>('SELECT * FROM presets ORDER BY downloads DESC, id ASC')
-    const presets = rows.map(rowToPreset)
+    const presets = rows.map((r) => rowToPreset(r))
     const clusterMap = new Map<string, typeof presets>()
     for (const p of presets) {
       const list = clusterMap.get(p.styleCluster) ?? []
@@ -322,6 +362,7 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
 
   // ─── Presets Query & Search ───
   app.get('/api/presets', async (c) => {
+    c.header('Cache-Control', 'public, max-age=15, stale-while-revalidate=60')
     const category = c.req.query('category')
     const port = c.req.query('port')
     const device = c.req.query('device')
@@ -329,6 +370,10 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
     const styleCluster = c.req.query('styleCluster')
     const q = c.req.query('q')?.trim().toLowerCase()
     const sort = c.req.query('sort') || 'popular'
+
+    const cacheKey = `presets:${category || ''}|${port || ''}|${device || ''}|${sensorFamily || ''}|${styleCluster || ''}|${q || ''}|${sort}`
+    const cached = getCached(cacheKey)
+    if (cached) return c.json(cached)
 
     const where: string[] = []
     const args: string[] = []
@@ -353,10 +398,10 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
           ? 'title ASC'
           : 'downloads DESC, id ASC'
 
-    const sql = `SELECT * FROM presets ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY ${orderBy}`
+    const sql = `SELECT ${PRESET_LIST_COLUMNS} FROM presets ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY ${orderBy}`
     const rows = await db.query<PresetRow>(sql, args)
 
-    let presets = rows.map(rowToPreset)
+    let presets = rows.map((r) => rowToPreset(r, false))
 
     if (device && device !== 'All') {
       presets = presets.filter(
@@ -400,7 +445,9 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
       })
     }
 
-    return c.json({ presets, total: presets.length })
+    const payload = { presets, total: presets.length }
+    setCached(cacheKey, payload, 60_000)
+    return c.json(payload)
   })
 
   // ─── Single Preset w/ Similar Styles & Device Pool ───
@@ -412,7 +459,7 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
     const preset = rowToPreset(row)
     const allRows = await db.query<PresetRow>('SELECT * FROM presets WHERE id != ?', [row.id])
     const similarPresets = allRows
-      .map(rowToPreset)
+      .map((r) => rowToPreset(r))
       .map((other) => ({
         ...other,
         similarityScore: Math.round(computeLookSimilarity(preset.lookVector, other.lookVector) * 100),
@@ -504,7 +551,7 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
         : []
 
       // Find nearest existing style matches
-      const existingPresets = (await db.query<PresetRow>('SELECT * FROM presets')).map(rowToPreset)
+      const existingPresets = (await db.query<PresetRow>('SELECT * FROM presets')).map((r) => rowToPreset(r))
       const similar = existingPresets
         .map((p) => ({
           id: p.id,
@@ -592,6 +639,7 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
       'INSERT INTO download_events (preset_id, device_id, port_id, filename) VALUES (?, ?, ?, ?)',
       [preset.id, device.id, merged.targetPort.id, merged.filename],
     )
+    invalidatePresetCache()
 
     const updated = await db.get<{ downloads: number | string }>(
       'SELECT downloads FROM presets WHERE id = ?',
@@ -744,6 +792,7 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
         storedConfig.key,
       ])
 
+      invalidatePresetCache()
       const created = await db.get<PresetRow>('SELECT * FROM presets WHERE id = ?', [id])
       if (!created) return c.json({ error: 'Failed to reload created preset' }, 500)
       return c.json({ preset: rowToPreset(created), parsed, exif: exifResult }, 201)
