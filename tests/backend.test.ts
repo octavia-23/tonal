@@ -354,4 +354,82 @@ describe('Hono API Integration (In-Memory SQLite)', () => {
     expect(sqliteDdl).toContain('download_url')
     expect(pgDdl).toContain('download_url')
   })
+
+  it('preserves 100% of real look keys on same-phone export (no 40-key truncation)', async () => {
+    const app = await setupApp()
+    const op12File = path.resolve(process.cwd(), 'public', 'real-configs', 'Balanced_OP12.agc')
+    const rawXml = fs.readFileSync(op12File, 'utf8')
+    const originalParsed = parseGcamConfig(rawXml, 'Balanced_OP12.agc')
+    const expectedLookCount = Object.keys(originalParsed.lookKeys).length
+    expect(expectedLookCount).toBeGreaterThan(200)
+
+    const allRes = await (await app.request('/api/presets')).json()
+    const target = allRes.presets.find((p: { rawConfigUrl: string | null }) => p.rawConfigUrl === '/real-configs/Balanced_OP12.agc')
+    expect(target).toBeDefined()
+
+    const mergeRes = await app.request('/api/presets/merge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        presetId: target.id,
+        deviceId: target.sourceDeviceId,
+        portId: target.portId,
+      }),
+    })
+    expect(mergeRes.status).toBe(200)
+    const merged = await mergeRes.json()
+    expect(merged.preservedLookKeyCount).toBe(expectedLookCount)
+    // Verify exported XML actually parses back with every look key preserved and no invented lens_id_main
+    expect(merged.content).not.toContain('name="lens_id_main"')
+    expect(merged.content).not.toContain('name="lib_tone_curve_points"')
+    const reParsed = parseGcamConfig(merged.content, merged.filename)
+    expect(Object.keys(reParsed.lookKeys).length).toBe(expectedLookCount)
+  }, 20_000)
+
+  it('blocks XHTML script XSS payloads and sandboxes served uploads', async () => {
+    const app = await setupApp()
+    const xssXml = `<map xmlns:html="http://www.w3.org/1999/xhtml"><html:script>alert(1)</html:script></map>`
+    expect(() => parseGcamConfig(xssXml, 'evil.xml')).toThrow(/script|XHTML/i)
+
+    // Even if a file already sits in storage, serving headers must sandbox & force download
+    const safeName = `999-test-xss.xml`
+    fs.writeFileSync(path.join(tmpUploadDir, safeName), '<map><string name="a">1</string></map>', 'utf8')
+    const res = await app.request(`/api/uploads/${safeName}`)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-security-policy')).toContain('sandbox')
+    expect(res.headers.get('content-disposition')).toContain('attachment')
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff')
+  })
+
+  it('returns 400 (never 500) on malformed JSON across mutation endpoints', async () => {
+    const app = await setupApp()
+    const routes = [
+      '/api/presets/merge',
+      '/api/presets/some-id/download',
+      '/api/presets/some-id/compare',
+      '/api/storage/presign',
+      '/api/auth/login',
+    ]
+    for (const route of routes) {
+      const res = await app.request(route, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{not valid json',
+      })
+      expect(res.status).toBe(400)
+    }
+  })
+
+  it('never fabricates EXIF values or marks EXIF-less photos as verified', async () => {
+    const app = await setupApp()
+    const allRes = await (await app.request('/api/presets')).json()
+    for (const p of allRes.presets) {
+      const flags: string[] = p.exif?.flags ?? []
+      if (flags.some((f) => f.includes('No EXIF metadata embedded'))) {
+        expect(p.exif.verified).toBe(false)
+        expect(p.exif.focalLength).toBe('—')
+        expect(p.exif.aperture).toBe('—')
+      }
+    }
+  })
 })

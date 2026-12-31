@@ -1,5 +1,7 @@
 // server/app.ts
 import crypto3 from "node:crypto";
+import fs5 from "node:fs/promises";
+import path5 from "node:path";
 import { Hono } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { cors } from "hono/cors";
@@ -1926,29 +1928,17 @@ function normalizeGcamNumber(raw) {
 function clamp01(v) {
   return Math.max(0, Math.min(1, Number(v.toFixed(3))));
 }
-function parseToneCurve(raw) {
-  if (!raw) {
-    return [
-      { x: 0, y: 0.015 },
-      { x: 0.25, y: 0.24 },
-      { x: 0.5, y: 0.5 },
-      { x: 0.75, y: 0.76 },
-      { x: 1, y: 0.96 }
-    ];
-  }
+function parseExplicitToneCurve(raw) {
+  if (!raw) return null;
   const pairs = raw.split(/[,;\s]+/).map((token) => token.trim()).filter(Boolean).map((token) => {
     const [xs, ys] = token.split(":");
+    if (xs === void 0 || ys === void 0 || xs === "" || ys === "") return null;
     const x = Number(xs);
     const y = Number(ys);
     if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
     return { x: clamp01(x), y: clamp01(y) };
   }).filter((p) => p !== null).sort((a, b) => a.x - b.x);
-  if (pairs.length >= 2) return pairs;
-  return [
-    { x: 0, y: 0.015 },
-    { x: 0.5, y: 0.5 },
-    { x: 1, y: 0.96 }
-  ];
+  return pairs.length >= 2 ? pairs : null;
 }
 function deriveCurveFromParams(params) {
   const shadows = params.get("shadows") ?? 1;
@@ -2056,6 +2046,9 @@ function parseGcamConfig(content, filename = "config.xml") {
   }
   if (/<!\s*(ENTITY|DOCTYPE)/i.test(content)) {
     throw new Error("XML entity or DOCTYPE declarations are rejected for security.");
+  }
+  if (/<(?:\w+:)?script\b|xmlns(?::\w+)?=["']http:\/\/www\.w3\.org\/1999\/xhtml["']/i.test(content)) {
+    throw new Error("Embedded HTML/XHTML script content is rejected for security.");
   }
   const validation = XMLValidator.validate(content);
   if (validation !== true) {
@@ -2172,7 +2165,14 @@ function parseGcamConfig(content, filename = "config.xml") {
   const rawChroma = canonicalNumbers.get("chromaDenoise") ?? 1;
   const rawGrain = canonicalNumbers.get("grain") ?? 0;
   const hdrFramesRaw = canonicalNumbers.get("hdrFrames") ?? 9;
-  const curve = rawCurve ? parseToneCurve(rawCurve) : deriveCurveFromParams(canonicalNumbers);
+  const explicitCurve = parseExplicitToneCurve(rawCurve);
+  const hasExplicitCurve = explicitCurve !== null;
+  const curve = explicitCurve ?? deriveCurveFromParams(canonicalNumbers);
+  if (!hasExplicitCurve) {
+    warnings.push(
+      "No explicit tone_curve key found \u2014 preview curve is estimated from libpatcher contrast/shadow keys."
+    );
+  }
   const isMono = rawSat <= 0.05 && primarySet.has("saturation") ? 1 : 0;
   const lookVector = {
     sharpness: clamp01(rawSharp / 1.6),
@@ -2197,6 +2197,7 @@ function parseGcamConfig(content, filename = "config.xml") {
     unsafeKeys,
     classified,
     curve,
+    hasExplicitCurve,
     lookVector,
     styleCluster: classifyStyleCluster(lookVector),
     lutReference,
@@ -3837,6 +3838,12 @@ async function seedDatabase(db) {
     if (realExif?.editedExternally && realExif.software) {
       exifFlags.push(`Post-processed: ${realExif.software}`);
     }
+    if (meta.photo && !realExif) {
+      exifFlags.push("No EXIF metadata embedded in sample photo.");
+    }
+    if (!parsed.hasExplicitCurve) {
+      exifFlags.push("Tone curve preview estimated from libpatcher keys.");
+    }
     const tags = [
       isTelegram ? "telegram" : "github",
       portSpec.extension.slice(1),
@@ -3867,12 +3874,12 @@ async function seedDatabase(db) {
       JSON.stringify({
         device: realExif?.device || device.name,
         sensor: device.sensor,
-        focalLength: realExif?.focalLength || (meta.photo ? "24mm eq." : "\u2014"),
-        aperture: realExif?.aperture || (meta.photo ? "f/1.8" : "\u2014"),
+        focalLength: realExif?.focalLength || "\u2014",
+        aperture: realExif?.aperture || "\u2014",
         shutter: realExif?.shutter || "\u2014",
         iso: realExif?.iso || "\u2014",
         port: portSpec.name,
-        verified: Boolean(meta.photo && !realExif?.editedExternally),
+        verified: Boolean(realExif && !realExif.editedExternally),
         flags: exifFlags
       }),
       JSON.stringify(parsed.curve),
@@ -4062,6 +4069,8 @@ function formatAttrEntry(key, value) {
 }
 function mergePresetForDevice(preset, device, requestedPortId) {
   const targetPort = getPortByIdOrName(requestedPortId || device.recommendedPort);
+  const sourcePortSpec = preset.sourcePortId ? getPortByIdOrName(preset.sourcePortId) : getPortByIdOrName(preset.sourcePort);
+  const samePortFamily = targetPort.id === sourcePortSpec.id || targetPort.id.startsWith("agc") && sourcePortSpec.id.startsWith("agc");
   const curveString = preset.curve.map((p) => `${p.x.toFixed(3)}:${p.y.toFixed(3)}`).join(",");
   const strippedHardwareKeys = [];
   const safeLookEntries = {};
@@ -4070,21 +4079,19 @@ function mergePresetForDevice(preset, device, requestedPortId) {
       strippedHardwareKeys.push(rawKey);
       continue;
     }
-    const mappedKey = translateLookKey(rawKey, targetPort.id);
+    const mappedKey = samePortFamily ? rawKey : translateLookKey(rawKey, targetPort.id);
     safeLookEntries[mappedKey] = rawValue;
   }
+  const preservedLookKeyCount = Object.keys(safeLookEntries).length;
   const filename = `${preset.slug}_${device.id}${targetPort.extension}`;
   const installPath = `${targetPort.xmlFolderTemplate}${filename}`;
   if (targetPort.valueFormat === "attr") {
     const lookXml2 = Object.entries(safeLookEntries).map(([k, v]) => formatAttrEntry(k, v)).join("\n");
-    const teleLine2 = device.auxIds.telephoto ? `
-        <int name="lens_id_tele" value="${escapeXml(device.auxIds.telephoto)}" />` : "";
-    const periLine2 = device.auxIds.periscope ? `
-        <int name="lens_id_periscope" value="${escapeXml(device.auxIds.periscope)}" />` : "";
-    const lutLines = preset.lutReference ? `
+    const curveLine2 = preset.hasExplicitCurve && !("lib_tone_curve_points" in safeLookEntries) ? `
+    <string name="lib_tone_curve_points">${escapeXml(curveString)}</string>` : "";
+    const lutLines = preset.lutReference && !("lut_filename" in safeLookEntries) ? `
     <boolean name="pref_lut_enable" value="true" />
-    <string name="lut_filename">${escapeXml(preset.lutReference)}</string>` : `
-    <boolean name="pref_lut_enable" value="false" />`;
+    <string name="lut_filename">${escapeXml(preset.lutReference)}</string>` : "";
     const content2 = `<?xml version="1.0" encoding="utf-8"?>
 <!--
   Generated by Tonal Deterministic Config Merger
@@ -4092,25 +4099,16 @@ function mergePresetForDevice(preset, device, requestedPortId) {
   Source Port : ${escapeXml(preset.sourcePort)}
   Target Phone: ${escapeXml(device.name)} (${escapeXml(device.sensor)})
   Target Port : ${escapeXml(targetPort.name)}
+  Look Keys   : ${preservedLookKeyCount} preserved (${strippedHardwareKeys.length} hardware keys stripped)
   Install To  : ${escapeXml(installPath)}
 -->
 <set>
-    <!-- Verified Target Hardware Template (Never Transplanted) -->
+    <!-- Target Hardware Reference (never transplanted from source device) -->
     <string name="pref_device_model_key">${escapeXml(device.name)}</string>
     <string name="pref_sensor_key">${escapeXml(device.sensor)}</string>
     <string name="pref_interface_key">${escapeXml(device.interfaceDevice)}</string>
     <string name="pref_noise_model_key">${escapeXml(device.noiseModelKey)}</string>
-    <string name="pref_awb_model_key">${escapeXml(device.awbModel)}</string>
-    <map name="lens_settings_main">
-        <int name="lens_id_main" value="${escapeXml(device.auxIds.main)}" />
-        <int name="lens_id_ultrawide" value="${escapeXml(device.auxIds.ultrawide)}" />${teleLine2}${periLine2}
-        <float name="black_level_r" value="${escapeXml(device.blackLevel)}" />
-        <float name="black_level_g" value="${escapeXml(device.blackLevel)}" />
-        <float name="black_level_b" value="${escapeXml(device.blackLevel)}" />
-    </map>
-
-    <!-- Transplanted Look Vector -->
-    <string name="lib_tone_curve_points">${escapeXml(curveString)}</string>${lutLines}
+    <string name="pref_awb_model_key">${escapeXml(device.awbModel)}</string>${curveLine2}${lutLines}
 ${lookXml2}
 </set>
 `;
@@ -4120,6 +4118,7 @@ ${lookXml2}
       targetPort,
       content: content2,
       strippedHardwareKeys,
+      preservedLookKeyCount,
       installPath
     };
   }
@@ -4128,6 +4127,8 @@ ${lookXml2}
 ` : "";
   const periLine = device.auxIds.periscope ? `    <string name="pref_aux_periscope_id_key">${escapeXml(device.auxIds.periscope)}</string>
 ` : "";
+  const curveLine = preset.hasExplicitCurve && !("lib_tone_curve_points" in safeLookEntries) ? `    <string name="lib_tone_curve_points">${escapeXml(curveString)}</string>
+` : "";
   const content = `<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <!--
   Generated by Tonal Deterministic Config Merger
@@ -4135,6 +4136,7 @@ ${lookXml2}
   Source Port : ${escapeXml(preset.sourcePort)}
   Target Phone: ${escapeXml(device.name)} (${escapeXml(device.sensor)})
   Target Port : ${escapeXml(targetPort.name)}
+  Look Keys   : ${preservedLookKeyCount} preserved (${strippedHardwareKeys.length} hardware keys stripped)
   Install To  : ${escapeXml(installPath)}
 -->
 <map>
@@ -4149,8 +4151,7 @@ ${teleLine}${periLine}    <string name="pref_noise_model_key">${escapeXml(device
     <string name="pref_blacklevel_key">${escapeXml(device.blackLevel)}</string>
 
     <!-- Transplanted Look Vector -->
-    <string name="lib_tone_curve_points">${escapeXml(curveString)}</string>
-${lookXml}
+${curveLine}${lookXml}
 </map>
 `;
   return {
@@ -4159,6 +4160,7 @@ ${lookXml}
     targetPort,
     content,
     strippedHardwareKeys,
+    preservedLookKeyCount,
     installPath
   };
 }
@@ -4328,6 +4330,67 @@ var PRESET_LIST_COLUMNS = `
 function slugify(text) {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "preset";
 }
+async function readJsonBody(c) {
+  try {
+    return await c.req.json();
+  } catch {
+    return null;
+  }
+}
+async function loadFullMergeablePreset(row) {
+  const preset = rowToPreset(row);
+  const rawName = row.raw_config_filename;
+  if (rawName) {
+    try {
+      let xmlText = null;
+      if (rawName.startsWith("/real-configs/")) {
+        const base = path5.basename(rawName);
+        const candidates = [
+          path5.resolve(process.cwd(), "public", "real-configs", base),
+          path5.resolve(process.cwd(), "dist", "real-configs", base)
+        ];
+        for (const candidate of candidates) {
+          try {
+            xmlText = await fs5.readFile(candidate, "utf8");
+            break;
+          } catch {
+          }
+        }
+      } else {
+        const stored = await readStoredFile(rawName);
+        xmlText = stored.bytes.toString("utf8");
+      }
+      if (xmlText) {
+        const parsed = parseGcamConfig(xmlText, path5.basename(rawName));
+        return {
+          slug: preset.slug,
+          title: preset.title,
+          version: preset.version,
+          author: preset.author,
+          sourcePort: preset.port,
+          sourcePortId: preset.portId,
+          curve: parsed.curve,
+          hasExplicitCurve: parsed.hasExplicitCurve,
+          lookKeys: parsed.lookKeys,
+          lutReference: parsed.lutReference ?? preset.lutReference
+        };
+      }
+    } catch {
+    }
+  }
+  return {
+    slug: preset.slug,
+    title: preset.title,
+    version: preset.version,
+    author: preset.author,
+    sourcePort: preset.port,
+    sourcePortId: preset.portId,
+    curve: preset.curve,
+    hasExplicitCurve: false,
+    lookKeys: preset.rawLibpatcher,
+    lutReference: preset.lutReference
+  };
+}
 var MAX_CONFIG_BYTES = 5 * 1024 * 1024;
 var MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 function resolveAllowedOrigin(origin) {
@@ -4370,6 +4433,7 @@ async function createApiApp(dbInput) {
     credentials: true
   }));
   const parseLimiter = createRateLimiter(60, 6e4);
+  const downloadLimiter = createRateLimiter(30, 6e4);
   const uploadLimiter = createRateLimiter(20, 6e4);
   const authLimiter = createRateLimiter(20, 6e4);
   const responseCache = /* @__PURE__ */ new Map();
@@ -4580,7 +4644,9 @@ async function createApiApp(dbInput) {
   });
   app.post("/api/presets/:id/compare", async (c) => {
     const aId = c.req.param("id");
-    const body = z.object({ otherId: z.string().min(1) }).safeParse(await c.req.json());
+    const rawBody = await readJsonBody(c);
+    if (rawBody === null) return c.json({ error: "Invalid JSON body." }, 400);
+    const body = z.object({ otherId: z.string().min(1) }).safeParse(rawBody);
     if (!body.success) return c.json({ error: "Provide { otherId }" }, 400);
     const rowA = await db.get("SELECT * FROM presets WHERE id = ?", [aId]);
     const rowB = await db.get("SELECT * FROM presets WHERE id = ?", [body.data.otherId]);
@@ -4651,64 +4717,42 @@ async function createApiApp(dbInput) {
       deviceId: z.string().min(1),
       portId: z.string().optional()
     });
-    const parsed = schema.safeParse(await c.req.json());
+    const rawBody = await readJsonBody(c);
+    if (rawBody === null) return c.json({ error: "Invalid JSON body." }, 400);
+    const parsed = schema.safeParse(rawBody);
     if (!parsed.success) return c.json({ error: "Invalid merge payload" }, 400);
     const pRow = await db.get("SELECT * FROM presets WHERE id = ?", [parsed.data.presetId]);
     const dRow = await db.get("SELECT * FROM devices WHERE id = ?", [parsed.data.deviceId]);
     if (!pRow || !dRow) return c.json({ error: "Preset or device not found" }, 404);
-    const preset = rowToPreset(pRow);
+    const mergeable = await loadFullMergeablePreset(pRow);
     const device = rowToDevice(dRow);
-    const merged = mergePresetForDevice(
-      {
-        slug: preset.slug,
-        title: preset.title,
-        version: preset.version,
-        author: preset.author,
-        sourcePort: preset.port,
-        curve: preset.curve,
-        lookKeys: preset.rawLibpatcher,
-        lutReference: preset.lutReference
-      },
-      device,
-      parsed.data.portId
-    );
+    const merged = mergePresetForDevice(mergeable, device, parsed.data.portId);
     return c.json(merged);
   });
-  app.post("/api/presets/:id/download", async (c) => {
+  app.post("/api/presets/:id/download", downloadLimiter, async (c) => {
     const id = c.req.param("id");
+    const rawBody = await readJsonBody(c);
+    if (rawBody === null) return c.json({ error: "Invalid JSON body." }, 400);
     const body = z.object({
       deviceId: z.string().min(1),
       portId: z.string().optional()
-    }).safeParse(await c.req.json());
+    }).safeParse(rawBody);
     if (!body.success) return c.json({ error: "Provide { deviceId, portId? }" }, 400);
     const pRow = await db.get("SELECT * FROM presets WHERE id = ?", [id]);
     const dRow = await db.get("SELECT * FROM devices WHERE id = ?", [body.data.deviceId]);
     if (!pRow || !dRow) return c.json({ error: "Preset or device not found" }, 404);
-    const preset = rowToPreset(pRow);
+    const mergeable = await loadFullMergeablePreset(pRow);
     const device = rowToDevice(dRow);
-    const merged = mergePresetForDevice(
-      {
-        slug: preset.slug,
-        title: preset.title,
-        version: preset.version,
-        author: preset.author,
-        sourcePort: preset.port,
-        curve: preset.curve,
-        lookKeys: preset.rawLibpatcher,
-        lutReference: preset.lutReference
-      },
-      device,
-      body.data.portId
-    );
-    await db.run("UPDATE presets SET downloads = downloads + 1 WHERE id = ?", [preset.id]);
+    const merged = mergePresetForDevice(mergeable, device, body.data.portId);
+    await db.run("UPDATE presets SET downloads = downloads + 1 WHERE id = ?", [pRow.id]);
     await db.run(
       "INSERT INTO download_events (preset_id, device_id, port_id, filename) VALUES (?, ?, ?, ?)",
-      [preset.id, device.id, merged.targetPort.id, merged.filename]
+      [pRow.id, device.id, merged.targetPort.id, merged.filename]
     );
     invalidatePresetCache();
     const updated = await db.get(
       "SELECT downloads FROM presets WHERE id = ?",
-      [preset.id]
+      [pRow.id]
     );
     const count = Number(updated?.downloads ?? 0);
     return c.json({
@@ -4780,10 +4824,10 @@ async function createApiApp(dbInput) {
         exifResult = {
           device: extracted.device || device.name,
           sensor: device.sensor,
-          focalLength: extracted.focalLength || "24mm eq.",
-          aperture: extracted.aperture || "f/1.7",
-          shutter: extracted.shutter || "1/125s",
-          iso: extracted.iso || "100",
+          focalLength: extracted.focalLength || "\u2014",
+          aperture: extracted.aperture || "\u2014",
+          shutter: extracted.shutter || "\u2014",
+          iso: extracted.iso || "\u2014",
           port: getPortByIdOrName(parsed.detectedPort).name,
           verified: extracted.verified,
           flags: extracted.flags
@@ -4845,10 +4889,16 @@ async function createApiApp(dbInput) {
   });
   app.get("/api/uploads/:filename", async (c) => {
     try {
-      const { bytes, contentType } = await readStoredFile(c.req.param("filename"));
+      const filename = c.req.param("filename");
+      const { bytes, contentType } = await readStoredFile(filename);
+      const ext = path5.extname(filename).toLowerCase();
+      const isConfig = ext === ".xml" || ext === ".agc";
+      const safeName = path5.basename(filename).replace(/[^a-zA-Z0-9._-]/g, "_");
       return c.body(new Uint8Array(bytes), 200, {
         "Content-Type": contentType,
         "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox; default-src 'none'",
+        "Content-Disposition": isConfig ? `attachment; filename="${safeName}"` : `inline; filename="${safeName}"`,
         "Cache-Control": "public, max-age=31536000, immutable"
       });
     } catch {
@@ -4856,10 +4906,12 @@ async function createApiApp(dbInput) {
     }
   });
   app.post("/api/storage/presign", async (c) => {
+    const rawBody = await readJsonBody(c);
+    if (rawBody === null) return c.json({ error: "Invalid JSON body." }, 400);
     const body = z.object({
       filename: z.string().min(1),
       contentType: z.string().default("application/octet-stream")
-    }).safeParse(await c.req.json());
+    }).safeParse(rawBody);
     if (!body.success) return c.json({ error: "Invalid presign request" }, 400);
     try {
       return c.json(createPresignPlan(body.data.filename, body.data.contentType));
@@ -4872,11 +4924,13 @@ async function createApiApp(dbInput) {
     return c.json({ user: session ? { id: session.userId, username: session.username } : null });
   });
   app.post("/api/auth/register", authLimiter, async (c) => {
+    const rawBody = await readJsonBody(c);
+    if (rawBody === null) return c.json({ error: "Invalid JSON body." }, 400);
     const body = z.object({
       username: z.string().min(2).max(24).regex(/^[a-zA-Z0-9._-]+$/),
       email: z.string().email(),
       password: z.string().min(8).max(128)
-    }).safeParse(await c.req.json());
+    }).safeParse(rawBody);
     if (!body.success) {
       return c.json({ error: "Username (2-24 chars), valid email, and password (8+ chars) required." }, 400);
     }
@@ -4904,7 +4958,9 @@ async function createApiApp(dbInput) {
     return c.json({ user: { id: userId, username: body.data.username } }, 201);
   });
   app.post("/api/auth/login", authLimiter, async (c) => {
-    const body = z.object({ email: z.string().email(), password: z.string().min(1) }).safeParse(await c.req.json());
+    const rawBody = await readJsonBody(c);
+    if (rawBody === null) return c.json({ error: "Invalid JSON body." }, 400);
+    const body = z.object({ email: z.string().email(), password: z.string().min(1) }).safeParse(rawBody);
     if (!body.success) return c.json({ error: "Valid email and password required." }, 400);
     const user = await db.get(
       "SELECT id, username, password_hash FROM users WHERE email = ?",

@@ -44,6 +44,7 @@ export interface ParsedConfigResult {
   unsafeKeys: string[]
   classified: ClassifiedKey[]
   curve: ToneCurvePoint[]
+  hasExplicitCurve: boolean
   lookVector: LookVector
   styleCluster: string
   lutReference: string | null
@@ -237,22 +238,15 @@ function clamp01(v: number): number {
   return Math.max(0, Math.min(1, Number(v.toFixed(3))))
 }
 
-function parseToneCurve(raw: string | undefined): ToneCurvePoint[] {
-  if (!raw) {
-    return [
-      { x: 0, y: 0.015 },
-      { x: 0.25, y: 0.24 },
-      { x: 0.5, y: 0.5 },
-      { x: 0.75, y: 0.76 },
-      { x: 1, y: 0.96 },
-    ]
-  }
+function parseExplicitToneCurve(raw: string | undefined): ToneCurvePoint[] | null {
+  if (!raw) return null
   const pairs = raw
     .split(/[,;\s]+/)
     .map((token) => token.trim())
     .filter(Boolean)
     .map((token) => {
       const [xs, ys] = token.split(':')
+      if (xs === undefined || ys === undefined || xs === '' || ys === '') return null
       const x = Number(xs)
       const y = Number(ys)
       if (!Number.isFinite(x) || !Number.isFinite(y)) return null
@@ -261,12 +255,7 @@ function parseToneCurve(raw: string | undefined): ToneCurvePoint[] {
     .filter((p): p is ToneCurvePoint => p !== null)
     .sort((a, b) => a.x - b.x)
 
-  if (pairs.length >= 2) return pairs
-  return [
-    { x: 0, y: 0.015 },
-    { x: 0.5, y: 0.5 },
-    { x: 1, y: 0.96 },
-  ]
+  return pairs.length >= 2 ? pairs : null
 }
 
 function deriveCurveFromParams(params: Map<string, number>): ToneCurvePoint[] {
@@ -412,6 +401,10 @@ export function parseGcamConfig(content: string, filename = 'config.xml'): Parse
   if (/<!\s*(ENTITY|DOCTYPE)/i.test(content)) {
     throw new Error('XML entity or DOCTYPE declarations are rejected for security.')
   }
+  // Defense-in-depth: reject embedded XHTML / active script content inside GCam configs
+  if (/<(?:\w+:)?script\b|xmlns(?::\w+)?=["']http:\/\/www\.w3\.org\/1999\/xhtml["']/i.test(content)) {
+    throw new Error('Embedded HTML/XHTML script content is rejected for security.')
+  }
 
   const validation = XMLValidator.validate(content)
   if (validation !== true) {
@@ -555,7 +548,14 @@ export function parseGcamConfig(content: string, filename = 'config.xml'): Parse
   const rawGrain = canonicalNumbers.get('grain') ?? 0.0
   const hdrFramesRaw = canonicalNumbers.get('hdrFrames') ?? 9
 
-  const curve = rawCurve ? parseToneCurve(rawCurve) : deriveCurveFromParams(canonicalNumbers)
+  const explicitCurve = parseExplicitToneCurve(rawCurve)
+  const hasExplicitCurve = explicitCurve !== null
+  const curve = explicitCurve ?? deriveCurveFromParams(canonicalNumbers)
+  if (!hasExplicitCurve) {
+    warnings.push(
+      'No explicit tone_curve key found — preview curve is estimated from libpatcher contrast/shadow keys.',
+    )
+  }
   const isMono = rawSat <= 0.05 && primarySet.has('saturation') ? 1 : 0
 
   const lookVector: LookVector = {
@@ -583,6 +583,7 @@ export function parseGcamConfig(content: string, filename = 'config.xml'): Parse
     unsafeKeys,
     classified,
     curve,
+    hasExplicitCurve,
     lookVector,
     styleCluster: classifyStyleCluster(lookVector),
     lutReference,

@@ -8,7 +8,9 @@ export interface MergeablePreset {
   version: string
   author: string
   sourcePort: string
+  sourcePortId?: string
   curve: ToneCurvePoint[]
+  hasExplicitCurve?: boolean
   lookKeys: Record<string, string>
   lutReference?: string | null
 }
@@ -19,6 +21,7 @@ export interface MergeOutput {
   targetPort: GcamPortSpec
   content: string
   strippedHardwareKeys: string[]
+  preservedLookKeyCount: number
   installPath: string
 }
 
@@ -93,6 +96,13 @@ export function mergePresetForDevice(
   requestedPortId?: string,
 ): MergeOutput {
   const targetPort = getPortByIdOrName(requestedPortId || device.recommendedPort)
+  const sourcePortSpec = preset.sourcePortId
+    ? getPortByIdOrName(preset.sourcePortId)
+    : getPortByIdOrName(preset.sourcePort)
+  const samePortFamily =
+    targetPort.id === sourcePortSpec.id ||
+    (targetPort.id.startsWith('agc') && sourcePortSpec.id.startsWith('agc'))
+
   const curveString = preset.curve.map((p) => `${p.x.toFixed(3)}:${p.y.toFixed(3)}`).join(',')
   const strippedHardwareKeys: string[] = []
 
@@ -102,10 +112,12 @@ export function mergePresetForDevice(
       strippedHardwareKeys.push(rawKey)
       continue
     }
-    const mappedKey = translateLookKey(rawKey, targetPort.id)
+    // Preserve exact original key names when staying in the same port family (100% round-trip fidelity)
+    const mappedKey = samePortFamily ? rawKey : translateLookKey(rawKey, targetPort.id)
     safeLookEntries[mappedKey] = rawValue
   }
 
+  const preservedLookKeyCount = Object.keys(safeLookEntries).length
   const filename = `${preset.slug}_${device.id}${targetPort.extension}`
   const installPath = `${targetPort.xmlFolderTemplate}${filename}`
 
@@ -115,15 +127,14 @@ export function mergePresetForDevice(
       .map(([k, v]) => formatAttrEntry(k, v))
       .join('\n')
 
-    const teleLine = device.auxIds.telephoto
-      ? `\n        <int name="lens_id_tele" value="${escapeXml(device.auxIds.telephoto)}" />`
-      : ''
-    const periLine = device.auxIds.periscope
-      ? `\n        <int name="lens_id_periscope" value="${escapeXml(device.auxIds.periscope)}" />`
-      : ''
-    const lutLines = preset.lutReference
-      ? `\n    <boolean name="pref_lut_enable" value="true" />\n    <string name="lut_filename">${escapeXml(preset.lutReference)}</string>`
-      : `\n    <boolean name="pref_lut_enable" value="false" />`
+    const curveLine =
+      preset.hasExplicitCurve && !('lib_tone_curve_points' in safeLookEntries)
+        ? `\n    <string name="lib_tone_curve_points">${escapeXml(curveString)}</string>`
+        : ''
+    const lutLines =
+      preset.lutReference && !('lut_filename' in safeLookEntries)
+        ? `\n    <boolean name="pref_lut_enable" value="true" />\n    <string name="lut_filename">${escapeXml(preset.lutReference)}</string>`
+        : ''
 
     const content = `<?xml version="1.0" encoding="utf-8"?>
 <!--
@@ -132,25 +143,16 @@ export function mergePresetForDevice(
   Source Port : ${escapeXml(preset.sourcePort)}
   Target Phone: ${escapeXml(device.name)} (${escapeXml(device.sensor)})
   Target Port : ${escapeXml(targetPort.name)}
+  Look Keys   : ${preservedLookKeyCount} preserved (${strippedHardwareKeys.length} hardware keys stripped)
   Install To  : ${escapeXml(installPath)}
 -->
 <set>
-    <!-- Verified Target Hardware Template (Never Transplanted) -->
+    <!-- Target Hardware Reference (never transplanted from source device) -->
     <string name="pref_device_model_key">${escapeXml(device.name)}</string>
     <string name="pref_sensor_key">${escapeXml(device.sensor)}</string>
     <string name="pref_interface_key">${escapeXml(device.interfaceDevice)}</string>
     <string name="pref_noise_model_key">${escapeXml(device.noiseModelKey)}</string>
-    <string name="pref_awb_model_key">${escapeXml(device.awbModel)}</string>
-    <map name="lens_settings_main">
-        <int name="lens_id_main" value="${escapeXml(device.auxIds.main)}" />
-        <int name="lens_id_ultrawide" value="${escapeXml(device.auxIds.ultrawide)}" />${teleLine}${periLine}
-        <float name="black_level_r" value="${escapeXml(device.blackLevel)}" />
-        <float name="black_level_g" value="${escapeXml(device.blackLevel)}" />
-        <float name="black_level_b" value="${escapeXml(device.blackLevel)}" />
-    </map>
-
-    <!-- Transplanted Look Vector -->
-    <string name="lib_tone_curve_points">${escapeXml(curveString)}</string>${lutLines}
+    <string name="pref_awb_model_key">${escapeXml(device.awbModel)}</string>${curveLine}${lutLines}
 ${lookXml}
 </set>
 `
@@ -160,6 +162,7 @@ ${lookXml}
       targetPort,
       content,
       strippedHardwareKeys,
+      preservedLookKeyCount,
       installPath,
     }
   }
@@ -175,6 +178,10 @@ ${lookXml}
   const periLine = device.auxIds.periscope
     ? `    <string name="pref_aux_periscope_id_key">${escapeXml(device.auxIds.periscope)}</string>\n`
     : ''
+  const curveLine =
+    preset.hasExplicitCurve && !('lib_tone_curve_points' in safeLookEntries)
+      ? `    <string name="lib_tone_curve_points">${escapeXml(curveString)}</string>\n`
+      : ''
 
   const content = `<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <!--
@@ -183,6 +190,7 @@ ${lookXml}
   Source Port : ${escapeXml(preset.sourcePort)}
   Target Phone: ${escapeXml(device.name)} (${escapeXml(device.sensor)})
   Target Port : ${escapeXml(targetPort.name)}
+  Look Keys   : ${preservedLookKeyCount} preserved (${strippedHardwareKeys.length} hardware keys stripped)
   Install To  : ${escapeXml(installPath)}
 -->
 <map>
@@ -197,8 +205,7 @@ ${teleLine}${periLine}    <string name="pref_noise_model_key">${escapeXml(device
     <string name="pref_blacklevel_key">${escapeXml(device.blackLevel)}</string>
 
     <!-- Transplanted Look Vector -->
-    <string name="lib_tone_curve_points">${escapeXml(curveString)}</string>
-${lookXml}
+${curveLine}${lookXml}
 </map>
 `
   return {
@@ -207,6 +214,7 @@ ${lookXml}
     targetPort,
     content,
     strippedHardwareKeys,
+    preservedLookKeyCount,
     installPath,
   }
 }

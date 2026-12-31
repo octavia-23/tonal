@@ -5,7 +5,8 @@
   "outputDirectory": "dist",
   "functions": {
     "api/index.js": {
-      "maxDuration": 30
+      "maxDuration": 30,
+      "includeFiles": "public/real-configs/**"
     }
   },
   "rewrites": [
@@ -31,7 +32,9 @@
       "source": "/real-configs/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=604800, stale-while-revalidate=2592000" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" }
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Content-Disposition", "value": "attachment" },
+        { "key": "Content-Security-Policy", "value": "sandbox; default-src 'none'" }
       ]
     }
   ]

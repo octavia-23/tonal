@@ -1,4 +1,6 @@
 import crypto from 'node:crypto'
+import fs from 'node:fs/promises'
+import path from 'node:path'
 import { Hono } from 'hono'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import { cors } from 'hono/cors'
@@ -156,6 +158,73 @@ function slugify(text: string): string {
     .slice(0, 48) || 'preset'
 }
 
+async function readJsonBody(c: import('hono').Context): Promise<unknown | null> {
+  try {
+    return await c.req.json()
+  } catch {
+    return null
+  }
+}
+
+async function loadFullMergeablePreset(row: PresetRow) {
+  const preset = rowToPreset(row)
+  const rawName = row.raw_config_filename
+  if (rawName) {
+    try {
+      let xmlText: string | null = null
+      if (rawName.startsWith('/real-configs/')) {
+        const base = path.basename(rawName)
+        const candidates = [
+          path.resolve(process.cwd(), 'public', 'real-configs', base),
+          path.resolve(process.cwd(), 'dist', 'real-configs', base),
+        ]
+        for (const candidate of candidates) {
+          try {
+            xmlText = await fs.readFile(candidate, 'utf8')
+            break
+          } catch {
+            // Try next asset directory
+          }
+        }
+      } else {
+        const stored = await readStoredFile(rawName)
+        xmlText = stored.bytes.toString('utf8')
+      }
+
+      if (xmlText) {
+        const parsed = parseGcamConfig(xmlText, path.basename(rawName))
+        return {
+          slug: preset.slug,
+          title: preset.title,
+          version: preset.version,
+          author: preset.author,
+          sourcePort: preset.port,
+          sourcePortId: preset.portId,
+          curve: parsed.curve,
+          hasExplicitCurve: parsed.hasExplicitCurve,
+          lookKeys: parsed.lookKeys,
+          lutReference: parsed.lutReference ?? preset.lutReference,
+        }
+      }
+    } catch {
+      // Fall back to DB snapshot if original file is temporarily unavailable
+    }
+  }
+
+  return {
+    slug: preset.slug,
+    title: preset.title,
+    version: preset.version,
+    author: preset.author,
+    sourcePort: preset.port,
+    sourcePortId: preset.portId,
+    curve: preset.curve,
+    hasExplicitCurve: false,
+    lookKeys: preset.rawLibpatcher,
+    lutReference: preset.lutReference,
+  }
+}
+
 const MAX_CONFIG_BYTES = 5 * 1024 * 1024
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024
 
@@ -211,6 +280,7 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
   }))
 
   const parseLimiter = createRateLimiter(60, 60_000)
+  const downloadLimiter = createRateLimiter(30, 60_000)
   const uploadLimiter = createRateLimiter(20, 60_000)
   const authLimiter = createRateLimiter(20, 60_000)
 
@@ -479,7 +549,9 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
   // ─── Compare Preset A vs Preset B ───
   app.post('/api/presets/:id/compare', async (c) => {
     const aId = c.req.param('id')
-    const body = z.object({ otherId: z.string().min(1) }).safeParse(await c.req.json())
+    const rawBody = await readJsonBody(c)
+    if (rawBody === null) return c.json({ error: 'Invalid JSON body.' }, 400)
+    const body = z.object({ otherId: z.string().min(1) }).safeParse(rawBody)
     if (!body.success) return c.json({ error: 'Provide { otherId }' }, 400)
 
     const rowA = await db.get<PresetRow>('SELECT * FROM presets WHERE id = ?', [aId])
@@ -575,75 +647,53 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
       deviceId: z.string().min(1),
       portId: z.string().optional(),
     })
-    const parsed = schema.safeParse(await c.req.json())
+    const rawBody = await readJsonBody(c)
+    if (rawBody === null) return c.json({ error: 'Invalid JSON body.' }, 400)
+    const parsed = schema.safeParse(rawBody)
     if (!parsed.success) return c.json({ error: 'Invalid merge payload' }, 400)
 
     const pRow = await db.get<PresetRow>('SELECT * FROM presets WHERE id = ?', [parsed.data.presetId])
     const dRow = await db.get<DeviceRow>('SELECT * FROM devices WHERE id = ?', [parsed.data.deviceId])
     if (!pRow || !dRow) return c.json({ error: 'Preset or device not found' }, 404)
 
-    const preset = rowToPreset(pRow)
+    const mergeable = await loadFullMergeablePreset(pRow)
     const device = rowToDevice(dRow)
-    const merged = mergePresetForDevice(
-      {
-        slug: preset.slug,
-        title: preset.title,
-        version: preset.version,
-        author: preset.author,
-        sourcePort: preset.port,
-        curve: preset.curve,
-        lookKeys: preset.rawLibpatcher,
-        lutReference: preset.lutReference,
-      },
-      device,
-      parsed.data.portId,
-    )
+    const merged = mergePresetForDevice(mergeable, device, parsed.data.portId)
 
     return c.json(merged)
   })
 
   // ─── Real Download Counter + File Attachment ───
-  app.post('/api/presets/:id/download', async (c) => {
+  app.post('/api/presets/:id/download', downloadLimiter, async (c) => {
     const id = c.req.param('id')
+    const rawBody = await readJsonBody(c)
+    if (rawBody === null) return c.json({ error: 'Invalid JSON body.' }, 400)
     const body = z
       .object({
         deviceId: z.string().min(1),
         portId: z.string().optional(),
       })
-      .safeParse(await c.req.json())
+      .safeParse(rawBody)
     if (!body.success) return c.json({ error: 'Provide { deviceId, portId? }' }, 400)
 
     const pRow = await db.get<PresetRow>('SELECT * FROM presets WHERE id = ?', [id])
     const dRow = await db.get<DeviceRow>('SELECT * FROM devices WHERE id = ?', [body.data.deviceId])
     if (!pRow || !dRow) return c.json({ error: 'Preset or device not found' }, 404)
 
-    const preset = rowToPreset(pRow)
+    const mergeable = await loadFullMergeablePreset(pRow)
     const device = rowToDevice(dRow)
-    const merged = mergePresetForDevice(
-      {
-        slug: preset.slug,
-        title: preset.title,
-        version: preset.version,
-        author: preset.author,
-        sourcePort: preset.port,
-        curve: preset.curve,
-        lookKeys: preset.rawLibpatcher,
-        lutReference: preset.lutReference,
-      },
-      device,
-      body.data.portId,
-    )
+    const merged = mergePresetForDevice(mergeable, device, body.data.portId)
 
-    await db.run('UPDATE presets SET downloads = downloads + 1 WHERE id = ?', [preset.id])
+    await db.run('UPDATE presets SET downloads = downloads + 1 WHERE id = ?', [pRow.id])
     await db.run(
       'INSERT INTO download_events (preset_id, device_id, port_id, filename) VALUES (?, ?, ?, ?)',
-      [preset.id, device.id, merged.targetPort.id, merged.filename],
+      [pRow.id, device.id, merged.targetPort.id, merged.filename],
     )
     invalidatePresetCache()
 
     const updated = await db.get<{ downloads: number | string }>(
       'SELECT downloads FROM presets WHERE id = ?',
-      [preset.id],
+      [pRow.id],
     )
     const count = Number(updated?.downloads ?? 0)
 
@@ -726,10 +776,10 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
         exifResult = {
           device: extracted.device || device.name,
           sensor: device.sensor,
-          focalLength: extracted.focalLength || '24mm eq.',
-          aperture: extracted.aperture || 'f/1.7',
-          shutter: extracted.shutter || '1/125s',
-          iso: extracted.iso || '100',
+          focalLength: extracted.focalLength || '—',
+          aperture: extracted.aperture || '—',
+          shutter: extracted.shutter || '—',
+          iso: extracted.iso || '—',
           port: getPortByIdOrName(parsed.detectedPort).name,
           verified: extracted.verified,
           flags: extracted.flags,
@@ -801,13 +851,21 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
     }
   })
 
-  // ─── Safe Uploaded File Serving ───
+  // ─── Safe Uploaded File Serving (Hardened against Stored XSS) ───
   app.get('/api/uploads/:filename', async (c) => {
     try {
-      const { bytes, contentType } = await readStoredFile(c.req.param('filename'))
+      const filename = c.req.param('filename')
+      const { bytes, contentType } = await readStoredFile(filename)
+      const ext = path.extname(filename).toLowerCase()
+      const isConfig = ext === '.xml' || ext === '.agc'
+      const safeName = path.basename(filename).replace(/[^a-zA-Z0-9._-]/g, '_')
       return c.body(new Uint8Array(bytes), 200, {
         'Content-Type': contentType,
         'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "sandbox; default-src 'none'",
+        'Content-Disposition': isConfig
+          ? `attachment; filename="${safeName}"`
+          : `inline; filename="${safeName}"`,
         'Cache-Control': 'public, max-age=31536000, immutable',
       })
     } catch {
@@ -817,12 +875,14 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
 
   // ─── Presign Abstraction (Cloudflare R2 / Local) ───
   app.post('/api/storage/presign', async (c) => {
+    const rawBody = await readJsonBody(c)
+    if (rawBody === null) return c.json({ error: 'Invalid JSON body.' }, 400)
     const body = z
       .object({
         filename: z.string().min(1),
         contentType: z.string().default('application/octet-stream'),
       })
-      .safeParse(await c.req.json())
+      .safeParse(rawBody)
     if (!body.success) return c.json({ error: 'Invalid presign request' }, 400)
 
     try {
@@ -839,13 +899,15 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
   })
 
   app.post('/api/auth/register', authLimiter, async (c) => {
+    const rawBody = await readJsonBody(c)
+    if (rawBody === null) return c.json({ error: 'Invalid JSON body.' }, 400)
     const body = z
       .object({
         username: z.string().min(2).max(24).regex(/^[a-zA-Z0-9._-]+$/),
         email: z.string().email(),
         password: z.string().min(8).max(128),
       })
-      .safeParse(await c.req.json())
+      .safeParse(rawBody)
     if (!body.success) {
       return c.json({ error: 'Username (2-24 chars), valid email, and password (8+ chars) required.' }, 400)
     }
@@ -877,9 +939,11 @@ export async function createApiApp(dbInput: DbClient | import('node:sqlite').Dat
   })
 
   app.post('/api/auth/login', authLimiter, async (c) => {
+    const rawBody = await readJsonBody(c)
+    if (rawBody === null) return c.json({ error: 'Invalid JSON body.' }, 400)
     const body = z
       .object({ email: z.string().email(), password: z.string().min(1) })
-      .safeParse(await c.req.json())
+      .safeParse(rawBody)
     if (!body.success) return c.json({ error: 'Valid email and password required.' }, 400)
 
     const user = await db.get<{ id: string; username: string; password_hash: string }>(

@@ -129,6 +129,9 @@ export function ToneCurveChart({ curve }: ToneCurveChartProps) {
           />
         ))}
       </svg>
+      <p className="mt-2.5 text-[10.5px] leading-snug text-[var(--ink-tertiary)]">
+        Estimated from libpatcher contrast, shadow, and highlight keys when no explicit tone-curve tag exists.
+      </p>
     </div>
   )
 }

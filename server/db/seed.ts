@@ -1386,6 +1386,12 @@ export async function seedDatabase(db: DbClient): Promise<void> {
     if (realExif?.editedExternally && realExif.software) {
       exifFlags.push(`Post-processed: ${realExif.software}`)
     }
+    if (meta.photo && !realExif) {
+      exifFlags.push('No EXIF metadata embedded in sample photo.')
+    }
+    if (!parsed.hasExplicitCurve) {
+      exifFlags.push('Tone curve preview estimated from libpatcher keys.')
+    }
 
     const tags = [
       isTelegram ? 'telegram' : 'github',
@@ -1418,12 +1424,12 @@ export async function seedDatabase(db: DbClient): Promise<void> {
       JSON.stringify({
         device: realExif?.device || device.name,
         sensor: device.sensor,
-        focalLength: realExif?.focalLength || (meta.photo ? '24mm eq.' : '—'),
-        aperture: realExif?.aperture || (meta.photo ? 'f/1.8' : '—'),
+        focalLength: realExif?.focalLength || '—',
+        aperture: realExif?.aperture || '—',
         shutter: realExif?.shutter || '—',
         iso: realExif?.iso || '—',
         port: portSpec.name,
-        verified: Boolean(meta.photo && !realExif?.editedExternally),
+        verified: Boolean(realExif && !realExif.editedExternally),
         flags: exifFlags,
       }),
       JSON.stringify(parsed.curve),
