@@ -10,6 +10,7 @@
     "import": "tsx server/scripts/importConfigs.ts",
     "import:telegram": "tsx server/scripts/importTelegram.ts",
     "build": "tsc -b && vite build",
+    "build:api": "esbuild server/vercel.ts --bundle --platform=node --format=esm --target=node22 --packages=external --outfile=api/index.js",
     "start": "tsx server/index.ts",
     "test": "vitest run",
     "lint": "oxlint",

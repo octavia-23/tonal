@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
-import { createApiApp } from '../server/app'
-import { getSessionSecret } from '../server/auth'
-import { getDbClient } from '../server/db'
+import { createApiApp } from './app'
+import { getSessionSecret } from './auth'
+import { getDbClient } from './db'
 
 let appPromise: Promise<Hono> | null = null
 
