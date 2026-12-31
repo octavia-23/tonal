@@ -4,7 +4,9 @@ import path from 'node:path'
 
 function getStorageRoot(): string {
   const envDir = process.env.UPLOAD_DIR?.trim()
-  return envDir ? path.resolve(envDir) : path.resolve(process.cwd(), 'server', 'storage')
+  if (envDir) return path.resolve(envDir)
+  if (process.env.VERCEL) return path.resolve('/tmp', 'tonal-uploads')
+  return path.resolve(process.cwd(), 'server', 'storage')
 }
 
 const ALLOWED_EXTENSIONS = new Set([
