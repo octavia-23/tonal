@@ -105,18 +105,18 @@ export function ScrollExpansionHero({ preset, onInspect }: ScrollExpansionHeroPr
           initial={{ opacity: 0, scale: 0.985 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-          className="pointer-events-none absolute inset-0 flex items-center justify-center px-6"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center px-3 sm:px-6"
         >
-          <div className="flex w-full max-w-6xl items-center justify-between gap-4 sm:gap-6">
+          <div className="flex w-full max-w-6xl items-center justify-between gap-3 sm:gap-6">
             <motion.span
               style={{ x: leftTextX }}
-              className="font-serif-display text-[28px] leading-none text-[var(--ink-primary)] drop-shadow-[0_2px_14px_rgba(0,0,0,0.45)] sm:text-[50px] sm:drop-shadow-none lg:text-[78px]"
+              className="font-serif-display text-[24px] leading-none text-[var(--ink-primary)] drop-shadow-[0_2px_14px_rgba(0,0,0,0.45)] sm:text-[50px] sm:drop-shadow-none lg:text-[78px]"
             >
               Camera
             </motion.span>
             <motion.span
               style={{ x: rightTextX }}
-              className="font-serif-display text-[28px] leading-none text-[var(--ink-primary)] drop-shadow-[0_2px_14px_rgba(0,0,0,0.45)] sm:text-[50px] sm:text-[var(--ink-secondary)] sm:drop-shadow-none lg:text-[78px]"
+              className="font-serif-display text-[24px] leading-none text-[var(--ink-primary)] drop-shadow-[0_2px_14px_rgba(0,0,0,0.45)] sm:text-[50px] sm:text-[var(--ink-secondary)] sm:drop-shadow-none lg:text-[78px]"
             >
               Looks
             </motion.span>

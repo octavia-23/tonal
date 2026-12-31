@@ -41,46 +41,115 @@ export function ContactFilmstrip({ presets, onInspect }: ContactFilmstripProps) 
               device XML templates.
             </span>
             <span className="md:hidden">
-              Swipe across the contact strip and tap any frame to inspect its config and EXIF.
+              Tap any slice to expand it into view. Tap again to inspect its config and EXIF.
             </span>
           </p>
         </div>
 
-        {/* Native scroll-snap swipe carousel on phones (physics feel native, zero hover trap) */}
-        <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 touch-pan-x md:hidden">
-          {presets.map((preset, idx) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => onInspect(preset)}
-              className="pressable relative aspect-[3/4] w-[74vw] max-w-[320px] shrink-0 snap-center overflow-hidden rounded-[12px] border border-white/12 bg-[#161412] text-left"
-            >
-              <img
-                src={preset.afterSrc}
-                alt={preset.title}
-                loading="lazy"
-                className="h-full w-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-black/20" />
-              <span className="font-mono-num absolute top-3.5 left-3.5 text-[10px] tracking-[0.1em] text-white/85">
-                0{idx + 1}
-              </span>
-              <div className="absolute inset-x-0 bottom-0 p-4">
-                <p className="font-mono-num text-[10px] tracking-[0.1em] text-[#E6C59E] uppercase">
-                  {preset.category} · {preset.exif.device}
-                </p>
-                <div className="mt-1 flex items-end justify-between gap-2">
-                  <span className="font-serif-display text-[24px] leading-tight text-white">
-                    {preset.title}
-                  </span>
-                  <ArrowUpRight className="mb-0.5 h-4 w-4 shrink-0 text-[#E6C59E]" />
-                </div>
-              </div>
-            </button>
-          ))}
-        </div>
+        {/* Mobile: matching vertical 6-slice spring accordion (same feel as desktop, built for touch) */}
+        <motion.div
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.15 }}
+          variants={{
+            hidden: {},
+            visible: { transition: { staggerChildren: 0.05 } },
+          }}
+          className="flex h-[560px] w-full flex-col gap-2 md:hidden"
+        >
+          {presets.map((preset, idx) => {
+            const isActive = idx === activeStrip
+            return (
+              <motion.button
+                key={preset.id}
+                type="button"
+                onClick={() => {
+                  if (isActive) onInspect(preset)
+                  else setActiveStrip(idx)
+                }}
+                variants={{
+                  hidden: { opacity: 0, y: 14 },
+                  visible: {
+                    opacity: 1,
+                    y: 0,
+                    transition: { duration: 0.45, ease: [0.23, 1, 0.32, 1] },
+                  },
+                }}
+                animate={{ flexGrow: isActive ? 5.2 : 0.85 }}
+                transition={{ type: 'spring', duration: 0.5, bounce: 0 }}
+                className="group relative min-h-[48px] w-full basis-0 shrink cursor-pointer overflow-hidden rounded-[12px] border border-white/12 bg-[#161412] text-left outline-none"
+                aria-expanded={isActive}
+                aria-label={isActive ? `Inspect ${preset.title}` : `Expand ${preset.title}`}
+              >
+                <img
+                  src={preset.afterSrc}
+                  alt={preset.title}
+                  loading="lazy"
+                  className={`absolute inset-0 h-full w-full object-cover transition-[transform,filter] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    isActive
+                      ? 'scale-100 brightness-100 saturate-100'
+                      : 'scale-[1.06] brightness-50 saturate-50'
+                  }`}
+                />
+                <div
+                  className={`absolute inset-0 bg-gradient-to-t from-black/82 via-black/15 to-black/28 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    isActive ? 'opacity-100' : 'opacity-80'
+                  }`}
+                />
 
-        {/* Expanding 6-slice spring accordion on desktop */}
+                {/* Collapsed slice row label */}
+                <div
+                  className={`absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center justify-between gap-3 px-4 transition-opacity duration-200 ${
+                    isActive ? 'pointer-events-none opacity-0' : 'opacity-100'
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <span className="font-mono-num text-[10px] tracking-[0.1em] text-[#E6C59E]">
+                      0{idx + 1}
+                    </span>
+                    <span className="truncate text-[13px] font-medium text-white/90">
+                      {preset.title}
+                    </span>
+                  </span>
+                  <span className="font-mono-num shrink-0 text-[10px] tracking-[0.08em] text-white/55 uppercase">
+                    {preset.category}
+                  </span>
+                </div>
+
+                {/* Expanded slice corner index + delayed caption reveal */}
+                <span
+                  className={`font-mono-num absolute top-3.5 left-3.5 text-[10px] tracking-[0.1em] text-white/85 transition-opacity duration-200 ${
+                    isActive ? 'opacity-100 delay-75' : 'opacity-0'
+                  }`}
+                >
+                  0{idx + 1}
+                </span>
+
+                <div
+                  className={`absolute inset-x-0 bottom-0 p-4 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    isActive
+                      ? 'translate-y-0 opacity-100 delay-100'
+                      : 'pointer-events-none translate-y-3 opacity-0 delay-0'
+                  }`}
+                >
+                  <p className="font-mono-num text-[10px] tracking-[0.1em] text-[#E6C59E] uppercase">
+                    {preset.category} · {preset.exif.device}
+                  </p>
+                  <div className="mt-1 flex items-end justify-between gap-3">
+                    <span className="font-serif-display text-[24px] leading-tight text-white">
+                      {preset.title}
+                    </span>
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[11.5px] font-medium text-[#141210]">
+                      Inspect <ArrowUpRight className="h-3 w-3" />
+                    </span>
+                  </div>
+                </div>
+              </motion.button>
+            )
+          })}
+        </motion.div>
+
+        {/* Desktop: expanding 6-slice horizontal spring accordion */}
         <motion.div
           initial="hidden"
           whileInView="visible"
