@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { motion } from 'framer-motion'
+import { useEffect, useRef, useState } from 'react'
+import { motion, useInView, useReducedMotion } from 'framer-motion'
 import { ArrowUpRight } from 'lucide-react'
 import type { GcamPreset } from '../../lib/api'
 import { FocusText } from '../motion/FocusText'
@@ -10,12 +10,49 @@ interface ContactFilmstripProps {
   onInspect: (preset: GcamPreset) => void
 }
 
+const AUTO_ADVANCE_MS = 3200
+const MANUAL_PAUSE_MS = 6500
+
 export function ContactFilmstrip({ presets, onInspect }: ContactFilmstripProps) {
   const [activeStrip, setActiveStrip] = useState(2)
+  const [isPointerPaused, setIsPointerPaused] = useState(false)
+  const [cooldownPaused, setCooldownPaused] = useState(false)
+  const sectionRef = useRef<HTMLElement>(null)
+  const cooldownRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const isInView = useInView(sectionRef, { amount: 0.25 })
+  const prefersReduced = useReducedMotion()
+
+  const autoPlaying = Boolean(
+    isInView && !prefersReduced && !isPointerPaused && !cooldownPaused && presets.length > 1,
+  )
+
+  const pauseTemporarily = () => {
+    setCooldownPaused(true)
+    if (cooldownRef.current) clearTimeout(cooldownRef.current)
+    cooldownRef.current = setTimeout(() => {
+      setCooldownPaused(false)
+    }, MANUAL_PAUSE_MS)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (cooldownRef.current) clearTimeout(cooldownRef.current)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!autoPlaying) return
+    const timer = setInterval(() => {
+      if (document.hidden) return
+      setActiveStrip((prev) => (prev + 1) % presets.length)
+    }, AUTO_ADVANCE_MS)
+    return () => clearInterval(timer)
+  }, [autoPlaying, presets.length])
 
   return (
     <section
       id="filmstrip"
+      ref={sectionRef}
       className="border-y border-white/[0.06] bg-[var(--bg-darkroom)] px-5 py-20 text-[#F2EDE6] transition-colors duration-200 sm:px-8 sm:py-24"
     >
       <div className="mx-auto max-w-7xl">
@@ -41,12 +78,12 @@ export function ContactFilmstrip({ presets, onInspect }: ContactFilmstripProps) 
               device XML templates.
             </span>
             <span className="md:hidden">
-              Tap any slice to expand it into view. Tap again to inspect its config and EXIF.
+              Cycles automatically in view — tap any slice to pause and open its config and EXIF.
             </span>
           </p>
         </div>
 
-        {/* Mobile: matching vertical 6-slice spring accordion (same feel as desktop, built for touch) */}
+        {/* Mobile: vertical 6-slice spring accordion with viewport-aware auto-cycle */}
         <motion.div
           initial="hidden"
           whileInView="visible"
@@ -64,6 +101,7 @@ export function ContactFilmstrip({ presets, onInspect }: ContactFilmstripProps) 
                 key={preset.id}
                 type="button"
                 onClick={() => {
+                  pauseTemporarily()
                   if (isActive) onInspect(preset)
                   else setActiveStrip(idx)
                 }}
@@ -144,16 +182,29 @@ export function ContactFilmstrip({ presets, onInspect }: ContactFilmstripProps) 
                     </span>
                   </div>
                 </div>
+
+                {/* Subtle hairline auto-cycle progress */}
+                {isActive && autoPlaying && (
+                  <motion.span
+                    key={`m-prog-${activeStrip}`}
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: AUTO_ADVANCE_MS / 1000, ease: 'linear' }}
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left bg-[#E6C59E]/80"
+                  />
+                )}
               </motion.button>
             )
           })}
         </motion.div>
 
-        {/* Desktop: expanding 6-slice horizontal spring accordion */}
+        {/* Desktop: expanding 6-slice horizontal spring accordion with viewport-aware auto-cycle */}
         <motion.div
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true, amount: 0.2 }}
+          onMouseEnter={() => setIsPointerPaused(true)}
+          onMouseLeave={() => setIsPointerPaused(false)}
           variants={{
             hidden: {},
             visible: { transition: { staggerChildren: 0.055 } },
@@ -167,7 +218,11 @@ export function ContactFilmstrip({ presets, onInspect }: ContactFilmstripProps) 
                 key={preset.id}
                 type="button"
                 onMouseEnter={() => setActiveStrip(idx)}
-                onFocus={() => setActiveStrip(idx)}
+                onFocus={() => {
+                  setIsPointerPaused(true)
+                  setActiveStrip(idx)
+                }}
+                onBlur={() => setIsPointerPaused(false)}
                 onClick={() => onInspect(preset)}
                 variants={{
                   hidden: { opacity: 0, y: 20 },
@@ -218,6 +273,17 @@ export function ContactFilmstrip({ presets, onInspect }: ContactFilmstripProps) 
                     </span>
                   </div>
                 </div>
+
+                {/* Subtle hairline auto-cycle progress */}
+                {isActive && autoPlaying && (
+                  <motion.span
+                    key={`d-prog-${activeStrip}`}
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: AUTO_ADVANCE_MS / 1000, ease: 'linear' }}
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left bg-[#E6C59E]/80"
+                  />
+                )}
               </motion.button>
             )
           })}
