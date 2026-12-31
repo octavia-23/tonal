@@ -160,7 +160,10 @@ export function SpotlightModal({
               <Search className="h-4 w-4 shrink-0 text-[var(--ink-tertiary)]" />
               <input
                 ref={inputRef}
-                type="text"
+                type="search"
+                enterKeyHint="search"
+                autoCapitalize="none"
+                autoCorrect="off"
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value)
@@ -179,7 +182,7 @@ export function SpotlightModal({
               </button>
             </div>
 
-            <ul data-lenis-prevent className="thin-scroll max-h-[410px] overflow-y-auto p-2">
+            <ul data-lenis-prevent className="thin-scroll max-h-[60dvh] overflow-y-auto p-2 sm:max-h-[410px]">
               {hits.length === 0 ? (
                 <li className="px-4 py-10 text-center text-[13px] text-[var(--ink-tertiary)]">
                   No presets or device pools matching &ldquo;{query}&rdquo;

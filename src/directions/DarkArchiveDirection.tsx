@@ -56,10 +56,10 @@ function StickyArchivePlate({
   const opacity = useTransform(scrollYProgress, [0, 0.85, 1], [1, 0.9, 0.55])
 
   return (
-    <div ref={plateRef} className="relative h-[88vh] min-h-[560px]">
+    <div ref={plateRef} className="relative h-[86svh] min-h-[520px] sm:h-[88vh] sm:min-h-[560px]">
       <motion.div
         style={{ scale, opacity }}
-        className="sticky top-20 mx-auto flex h-[calc(100vh-7.5rem)] max-w-[1380px] origin-top items-center justify-center px-4 sm:px-8"
+        className="sticky top-[calc(4.5rem+env(safe-area-inset-top))] mx-auto flex h-[calc(100svh-7.5rem-env(safe-area-inset-bottom))] max-w-[1380px] origin-top items-center justify-center px-3 sm:top-20 sm:h-[calc(100vh-7.5rem)] sm:px-8"
       >
         <button
           type="button"
@@ -234,9 +234,9 @@ export function DarkArchiveDirection({
     .join(' · ')
 
   return (
-    <div className="min-h-screen bg-[#080809] pb-28 text-[#F1EEE9]">
+    <div className="min-h-screen bg-[#080809] pb-[calc(7rem+env(safe-area-inset-bottom))] text-[#F1EEE9]">
       {/* Minimal Nero-style sticky header */}
-      <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-white/[0.06] bg-[#080809]/88 px-4 backdrop-blur-md sm:px-8">
+      <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between border-b border-white/[0.06] bg-[#080809]/88 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-md sm:px-8">
         <div className="flex items-center gap-2.5 sm:gap-3">
           <button
             type="button"
@@ -347,8 +347,8 @@ export function DarkArchiveDirection({
             </div>
           )}
 
-          {/* Tight zero-radius archive grid — true GCam colors at rest */}
-          <div className="grid grid-cols-1 gap-x-3 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Tight zero-radius archive grid — 2 columns on phones, 4 on desktop */}
+          <div className="grid grid-cols-2 gap-x-2.5 gap-y-5 sm:gap-x-3 sm:gap-y-6 lg:grid-cols-4">
             {filtered.map((preset) => {
               const hasPhoto = Boolean(preset.afterSrc)
               return (
@@ -454,8 +454,8 @@ export function DarkArchiveDirection({
         </main>
       )}
 
-      {/* Nero-style floating dark bottom filter pill */}
-      <div className="fixed bottom-6 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-full border border-white/12 bg-[#141416]/92 px-2.5 py-1.5 shadow-[0_18px_48px_rgba(0,0,0,0.72)] backdrop-blur-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {/* Nero-style floating dark bottom filter pill with safe-area bottom inset */}
+      <div className="no-scrollbar fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto touch-pan-x rounded-full border border-white/12 bg-[#141416]/92 px-2.5 py-1.5 shadow-[0_18px_48px_rgba(0,0,0,0.72)] backdrop-blur-xl sm:bottom-6 sm:max-w-[calc(100vw-2rem)]">
         {CATEGORIES.map((cat) => (
           <button
             key={cat}

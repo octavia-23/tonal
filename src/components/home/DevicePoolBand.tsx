@@ -75,8 +75,12 @@ export function DevicePoolBand({
           </p>
         </div>
 
-        {/* Sensor Family Switcher Pills */}
-        <div className="mb-7 flex flex-wrap gap-2" role="tablist" aria-label="Sensor families">
+        {/* Sensor Family Switcher Pills — swipeable single row on phones, wrapped on desktop */}
+        <div
+          className="no-scrollbar -mx-5 mb-7 flex flex-nowrap gap-2 overflow-x-auto px-5 pb-1 touch-pan-x sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
+          role="tablist"
+          aria-label="Sensor families"
+        >
           {sensorPools.map((pool) => {
             const isActive = pool.sensorFamily === selectedFamily
             return (
@@ -92,7 +96,7 @@ export function DevicePoolBand({
                     onFilterBySensor(pool.sensorFamily)
                   }
                 }}
-                className={`pressable relative inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-[12px] font-medium transition-colors ${
+                className={`pressable relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 py-2 text-[12px] font-medium transition-colors ${
                   isActive
                     ? 'border-[var(--pill-bg)] bg-[var(--pill-bg)] text-[var(--ink-on-pill)]'
                     : 'border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'

@@ -211,7 +211,7 @@ export function PresetDetailModal({
               transition: { duration: 0.18, ease: FLUID_EASE },
             }}
             transition={{ duration: 0.3, ease: FLUID_EASE }}
-            className="thin-scroll relative z-10 max-h-[92vh] w-full max-w-6xl overflow-y-auto rounded-[14px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] shadow-[0_36px_96px_-20px_rgba(0,0,0,0.68)]"
+            className="thin-scroll relative z-10 max-h-[92dvh] w-full max-w-6xl overflow-y-auto rounded-[14px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] pb-[env(safe-area-inset-bottom)] text-[var(--ink-primary)] shadow-[0_36px_96px_-20px_rgba(0,0,0,0.68)]"
           >
             {/* Header */}
             <div className="sticky top-0 z-20 flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-header)] px-5 py-4 backdrop-blur-md sm:px-7">

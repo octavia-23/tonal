@@ -36,11 +36,51 @@ export function ContactFilmstrip({ presets, onInspect }: ContactFilmstripProps) 
             />
           </div>
           <p className="max-w-xs text-[13px] leading-relaxed text-[#9A9287]">
-            Hover any slice to pull it into view. Click to open full Stock vs Preset sliders and
-            device XML templates.
+            <span className="hidden md:inline">
+              Hover any slice to pull it into view. Click to open full Stock vs Preset sliders and
+              device XML templates.
+            </span>
+            <span className="md:hidden">
+              Swipe across the contact strip and tap any frame to inspect its config and EXIF.
+            </span>
           </p>
         </div>
 
+        {/* Native scroll-snap swipe carousel on phones (physics feel native, zero hover trap) */}
+        <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 touch-pan-x md:hidden">
+          {presets.map((preset, idx) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => onInspect(preset)}
+              className="pressable relative aspect-[3/4] w-[74vw] max-w-[320px] shrink-0 snap-center overflow-hidden rounded-[12px] border border-white/12 bg-[#161412] text-left"
+            >
+              <img
+                src={preset.afterSrc}
+                alt={preset.title}
+                loading="lazy"
+                className="h-full w-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-black/20" />
+              <span className="font-mono-num absolute top-3.5 left-3.5 text-[10px] tracking-[0.1em] text-white/85">
+                0{idx + 1}
+              </span>
+              <div className="absolute inset-x-0 bottom-0 p-4">
+                <p className="font-mono-num text-[10px] tracking-[0.1em] text-[#E6C59E] uppercase">
+                  {preset.category} · {preset.exif.device}
+                </p>
+                <div className="mt-1 flex items-end justify-between gap-2">
+                  <span className="font-serif-display text-[24px] leading-tight text-white">
+                    {preset.title}
+                  </span>
+                  <ArrowUpRight className="mb-0.5 h-4 w-4 shrink-0 text-[#E6C59E]" />
+                </div>
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {/* Expanding 6-slice spring accordion on desktop */}
         <motion.div
           initial="hidden"
           whileInView="visible"
@@ -49,7 +89,7 @@ export function ContactFilmstrip({ presets, onInspect }: ContactFilmstripProps) 
             hidden: {},
             visible: { transition: { staggerChildren: 0.055 } },
           }}
-          className="flex h-[54vh] min-h-[380px] max-h-[540px] w-full gap-2"
+          className="hidden h-[54vh] min-h-[380px] max-h-[540px] w-full gap-2 md:flex"
         >
           {presets.map((preset, idx) => {
             const isActive = idx === activeStrip

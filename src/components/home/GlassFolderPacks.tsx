@@ -58,11 +58,22 @@ function GlassFolderCard({
   onSelectPreset: (preset: GcamPreset) => void
 }) {
   const [open, setOpen] = useState(false)
+  const [isCompact, setIsCompact] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 460 : false,
+  )
   const rawRx = useMotionValue(0)
   const rawRy = useMotionValue(0)
   const rx = useSpring(rawRx, { stiffness: 180, damping: 22, mass: 0.45 })
   const ry = useSpring(rawRy, { stiffness: 180, damping: 22, mass: 0.45 })
   const items = pack.items
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 460px)')
+    const sync = () => setIsCompact(mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
 
   useEffect(() => {
     if (open) {
@@ -133,20 +144,20 @@ function GlassFolderCard({
               animate={
                 open
                   ? {
-                      y: spread === 0 ? -122 : -110,
-                      x: spread * 112,
-                      rotate: spread * 6,
+                      y: spread === 0 ? (isCompact ? -108 : -122) : (isCompact ? -96 : -110),
+                      x: spread * (isCompact ? 86 : 112),
+                      rotate: spread * (isCompact ? 5 : 6),
                       scale: 1,
                     }
                   : {
                       y: -6 + i * 3,
-                      x: spread * 20,
+                      x: spread * (isCompact ? 16 : 20),
                       rotate: spread * 5,
                       scale: 0.94,
                     }
               }
               transition={{ type: 'spring', duration: 0.48, bounce: 0 }}
-              className="absolute top-11 left-1/2 z-10 w-[124px] -translate-x-1/2 overflow-hidden rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1.5 text-left shadow-[0_14px_30px_-10px_rgba(0,0,0,0.38)] transition-shadow hover:z-30 hover:shadow-[0_20px_40px_-10px_rgba(0,0,0,0.52)]"
+              className="absolute top-11 left-1/2 z-10 w-[108px] -translate-x-1/2 overflow-hidden rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1.5 text-left shadow-[0_14px_30px_-10px_rgba(0,0,0,0.38)] transition-shadow hover:z-30 hover:shadow-[0_20px_40px_-10px_rgba(0,0,0,0.52)] sm:w-[124px]"
             >
               <img
                 src={preset.afterSrc}

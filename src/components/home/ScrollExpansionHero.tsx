@@ -49,9 +49,9 @@ export function ScrollExpansionHero({ preset, onInspect }: ScrollExpansionHeroPr
     <section
       id="top"
       ref={heroScrollRef}
-      className="relative h-[165vh] bg-[var(--bg-canvas)] transition-colors duration-200"
+      className="relative h-[148svh] bg-[var(--bg-canvas)] transition-colors duration-200 sm:h-[165vh]"
     >
-      <div className="sticky top-16 flex h-[calc(100vh-4rem)] w-full flex-col items-center justify-center overflow-hidden px-4 sm:px-8">
+      <div className="sticky top-16 flex h-[calc(100svh-4rem)] w-full flex-col items-center justify-center overflow-hidden px-4 sm:h-[calc(100vh-4rem)] sm:px-8">
         <motion.div
           style={{ opacity: hintOpacity }}
           className="pointer-events-none absolute top-9"
@@ -70,7 +70,7 @@ export function ScrollExpansionHero({ preset, onInspect }: ScrollExpansionHeroPr
             boxShadow: 'var(--shadow-hero)',
           }}
           onClick={() => onInspect(preset)}
-          className="group relative h-[78vh] w-full max-w-[1360px] cursor-pointer overflow-hidden border border-[var(--border-hairline)] bg-[var(--bg-darkroom)]"
+          className="group relative h-[68svh] w-full max-w-[1360px] cursor-pointer overflow-hidden border border-[var(--border-hairline)] bg-[var(--bg-darkroom)] sm:h-[78vh]"
         >
           <motion.img
             src={preset.afterSrc}
@@ -107,16 +107,16 @@ export function ScrollExpansionHero({ preset, onInspect }: ScrollExpansionHeroPr
           transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
           className="pointer-events-none absolute inset-0 flex items-center justify-center px-6"
         >
-          <div className="flex w-full max-w-6xl items-center justify-between gap-6">
+          <div className="flex w-full max-w-6xl items-center justify-between gap-4 sm:gap-6">
             <motion.span
               style={{ x: leftTextX }}
-              className="font-serif-display text-[34px] leading-none text-[var(--ink-primary)] sm:text-[50px] lg:text-[78px]"
+              className="font-serif-display text-[28px] leading-none text-[var(--ink-primary)] drop-shadow-[0_2px_14px_rgba(0,0,0,0.45)] sm:text-[50px] sm:drop-shadow-none lg:text-[78px]"
             >
               Camera
             </motion.span>
             <motion.span
               style={{ x: rightTextX }}
-              className="font-serif-display text-[34px] leading-none text-[var(--ink-secondary)] sm:text-[50px] lg:text-[78px]"
+              className="font-serif-display text-[28px] leading-none text-[var(--ink-primary)] drop-shadow-[0_2px_14px_rgba(0,0,0,0.45)] sm:text-[50px] sm:text-[var(--ink-secondary)] sm:drop-shadow-none lg:text-[78px]"
             >
               Looks
             </motion.span>
@@ -126,7 +126,7 @@ export function ScrollExpansionHero({ preset, onInspect }: ScrollExpansionHeroPr
         <motion.a
           href="#filmstrip"
           style={{ opacity: hintOpacity }}
-          className="absolute bottom-9 flex flex-col items-center gap-1.5 text-[11px] tracking-[0.1em] text-[var(--ink-secondary)] uppercase transition-colors hover:text-[var(--ink-primary)]"
+          className="absolute bottom-6 flex flex-col items-center gap-1.5 text-[11px] tracking-[0.1em] text-[var(--ink-secondary)] uppercase transition-colors hover:text-[var(--ink-primary)] sm:bottom-9"
         >
           <span>Scroll to inspect</span>
           <motion.span

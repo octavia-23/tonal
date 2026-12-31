@@ -38,19 +38,31 @@ export function OpticalLoupeBand({
   const lensBgPos = useMotionTemplate`${smoothX}% ${smoothY}%`
 
   const preset = presets[selectedIndex] ?? presets[0]
-  const lensSize = 216
   const zoom = 2.15
 
-  const moveLens = (e: PointerEvent<HTMLDivElement>) => {
-    if (pinned) return
+  const updateLensFromClient = (clientX: number, clientY: number) => {
     const rect = containerRef.current?.getBoundingClientRect()
     if (!rect) return
-    const relX = Math.min(0.92, Math.max(0.08, (e.clientX - rect.left) / rect.width))
-    const relY = Math.min(0.9, Math.max(0.1, (e.clientY - rect.top) / rect.height))
+    const relX = Math.min(0.92, Math.max(0.08, (clientX - rect.left) / rect.width))
+    const relY = Math.min(0.9, Math.max(0.1, (clientY - rect.top) / rect.height))
     rawX.set(relX * 100)
     rawY.set(relY * 100)
     rawPxX.set(relX * rect.width)
     rawPxY.set(relY * rect.height)
+  }
+
+  const moveLens = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && pinned) return
+    updateLensFromClient(e.clientX, e.clientY)
+  }
+
+  const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse') {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      updateLensFromClient(e.clientX, e.clientY)
+    } else {
+      setPinned((p) => !p)
+    }
   }
 
   return (
@@ -71,7 +83,8 @@ export function OpticalLoupeBand({
           <div className="flex flex-wrap items-center gap-3 text-[12px] text-[#A8A095]">
             <span className="inline-flex items-center gap-1.5">
               <Crosshair className="h-3.5 w-3.5 text-[#D2A474]" />
-              Move to scan · Click to {pinned ? 'unpin' : 'pin'}
+              <span className="hidden sm:inline">Move to scan · Click to {pinned ? 'unpin' : 'pin'}</span>
+              <span className="sm:hidden">Drag across photo to inspect</span>
             </span>
             <Magnetic strength={0.18}>
               <button
@@ -91,9 +104,9 @@ export function OpticalLoupeBand({
           viewport={{ once: true, amount: 0.25 }}
           transition={{ duration: 0.65, ease: [0.23, 1, 0.32, 1] }}
           ref={containerRef}
+          onPointerDown={handlePointerDown}
           onPointerMove={moveLens}
-          onClick={() => setPinned((p) => !p)}
-          className="relative aspect-[16/9] w-full cursor-none overflow-hidden rounded-[12px] border border-white/12 bg-[#161412] shadow-[0_32px_90px_-24px_rgba(0,0,0,0.75)] select-none sm:aspect-[21/10]"
+          className="relative aspect-[4/3] w-full touch-pan-y overflow-hidden rounded-[12px] border border-white/12 bg-[#161412] shadow-[0_32px_90px_-24px_rgba(0,0,0,0.75)] select-none sm:aspect-[21/10] sm:cursor-none"
         >
           <img
             src={preset.beforeSrc}
@@ -111,10 +124,8 @@ export function OpticalLoupeBand({
 
           {/* Weighted Spring-Gliding Chromatic Glass Lens */}
           <motion.div
-            className="pointer-events-none absolute top-0 left-0 z-20 rounded-full will-change-transform"
+            className="pointer-events-none absolute top-0 left-0 z-20 h-[148px] w-[148px] rounded-full will-change-transform sm:h-[216px] sm:w-[216px]"
             style={{
-              width: lensSize,
-              height: lensSize,
               transform: lensTransform,
               boxShadow:
                 '0 22px 60px rgba(0,0,0,0.72), inset 0 0 0 1.5px rgba(255,255,255,0.45), inset 0 0 28px rgba(210,164,116,0.22)',

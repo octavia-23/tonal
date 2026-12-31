@@ -26,6 +26,12 @@ import {
 } from './lib/api'
 
 const VALID_THEMES: ProofTheme[] = ['graphite', 'paper', 'obsidian', 'studio']
+const THEME_COLORS: Record<ProofTheme, string> = {
+  graphite: '#181614',
+  paper: '#F6F3EE',
+  obsidian: '#0B0A09',
+  studio: '#2B2926',
+}
 const VIEW_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1]
 
 type RouteView = 'home' | 'archive'
@@ -111,6 +117,11 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
+    const color = THEME_COLORS[theme]
+    // Sync browser chrome / mobile status bar color with active proofing surround
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      meta.setAttribute('content', color)
+    })
     try {
       localStorage.setItem('tonal-theme', theme)
     } catch {
