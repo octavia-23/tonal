@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApiApp } from '../server/app'
 import { getSessionSecret } from '../server/auth'
-import { openDatabase } from '../server/db'
+import { openDatabase, toPostgresPlaceholders } from '../server/db'
 import { DEVICE_CATALOG, DEVICE_MAP } from '../server/domain/devices'
 import { mergePresetForDevice } from '../server/domain/gcamMerger'
 import { normalizeGcamNumber, parseGcamConfig } from '../server/domain/gcamParser'
@@ -200,13 +200,13 @@ describe('Hono API Integration (In-Memory SQLite)', () => {
     fs.rmSync(tmpUploadDir, { recursive: true, force: true })
   })
 
-  function setupApp() {
+  async function setupApp() {
     const db = openDatabase(':memory:')
     return createApiApp(db)
   }
 
   it('serves health, devices, sensor pools, ports, and clusters', async () => {
-    const app = setupApp()
+    const app = await setupApp()
     const health = await (await app.request('/api/health')).json()
     expect(health.ok).toBe(true)
     expect(health.counts.devices).toBeGreaterThanOrEqual(45)
@@ -223,7 +223,7 @@ describe('Hono API Integration (In-Memory SQLite)', () => {
   }, 15_000)
 
   it('supports filtering, A vs B compare, real download counter increment, and parse API', async () => {
-    const app = setupApp()
+    const app = await setupApp()
     const filmRes = await (await app.request('/api/presets?category=Film')).json()
     expect(filmRes.total).toBeGreaterThanOrEqual(4)
 
@@ -268,7 +268,7 @@ describe('Hono API Integration (In-Memory SQLite)', () => {
   }, 20_000)
 
   it('handles full preset upload (multipart form-data) & auth lifecycle', async () => {
-    const app = setupApp()
+    const app = await setupApp()
 
     // Register -> cookie -> /me -> logout
     const reg = await app.request('/api/auth/register', {
@@ -308,7 +308,7 @@ describe('Hono API Integration (In-Memory SQLite)', () => {
   }, 20_000)
 
   it('enforces 5 MB parse limit, production SESSION_SECRET guard, and CORS allowlist', async () => {
-    const app = setupApp()
+    const app = await setupApp()
 
     // Oversized JSON payload rejected with 413
     const huge = '<map>' + 'a'.repeat(5 * 1024 * 1024 + 1024) + '</map>'
@@ -337,4 +337,16 @@ describe('Hono API Integration (In-Memory SQLite)', () => {
       else process.env.SESSION_SECRET = prevSecret
     }
   }, 20_000)
+
+  it('translates SQLite ? placeholders to Postgres $N without touching string literals', () => {
+    const sql = `SELECT * FROM presets WHERE category = ? AND subtitle != 'why?''s' AND port_id = ? AND after_src != ''`
+    expect(toPostgresPlaceholders(sql)).toBe(
+      `SELECT * FROM presets WHERE category = $1 AND subtitle != 'why?''s' AND port_id = $2 AND after_src != ''`,
+    )
+    const sqliteDdl = fs.readFileSync(path.resolve(process.cwd(), 'server/db/schema.ts'), 'utf8')
+    const pgDdl = fs.readFileSync(path.resolve(process.cwd(), 'server/db/postgres.sql'), 'utf8')
+    // Ensure critical column parity (ports.download_url drift regression check)
+    expect(sqliteDdl).toContain('download_url')
+    expect(pgDdl).toContain('download_url')
+  })
 })

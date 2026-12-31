@@ -1,11 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { DatabaseSync } from 'node:sqlite'
 import { DEVICE_CATALOG } from '../domain/devices'
 import { parseGcamConfig } from '../domain/gcamParser'
 import { poolCompatibleDevices } from '../domain/pooling'
 import { GCAM_PORTS, getPortByIdOrName } from '../domain/ports'
-import { getDb } from './index'
+import { getDbClient, type DbClient } from './index'
 
 interface RealConfigMeta {
   file: string
@@ -1255,38 +1254,56 @@ const REAL_CONFIGS: RealConfigMeta[] = [
   },
 ]
 
-export function seedDatabase(db: DatabaseSync): void {
-  const insertPort = db.prepare(`
-    INSERT OR IGNORE INTO ports (
+export async function seedDatabase(db: DbClient): Promise<void> {
+  // Fast short-circuit on warm databases (avoids re-parsing 76 XML/AGC files and 170+ round trips on cold boot)
+  if (process.env.FORCE_SEED !== '1') {
+    const [portCnt, devCnt, presetCnt] = await Promise.all([
+      db.get<{ c: number | string }>('SELECT COUNT(*) as c FROM ports'),
+      db.get<{ c: number | string }>('SELECT COUNT(*) as c FROM devices'),
+      db.get<{ c: number | string }>('SELECT COUNT(*) as c FROM presets'),
+    ])
+    if (
+      Number(portCnt?.c ?? 0) >= GCAM_PORTS.length &&
+      Number(devCnt?.c ?? 0) >= DEVICE_CATALOG.length &&
+      Number(presetCnt?.c ?? 0) >= REAL_CONFIGS.length
+    ) {
+      return
+    }
+  }
+
+  const insertPortSql = `
+    INSERT INTO ports (
       id, name, developer, version, extension, root_tag, value_format,
       supports_lut, xml_folder_template, import_hint, min_android, download_url
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `)
+    ON CONFLICT (id) DO NOTHING
+  `
 
   for (const p of GCAM_PORTS) {
-    insertPort.run(
+    await db.run(insertPortSql, [
       p.id, p.name, p.developer, p.version, p.extension, p.rootTag,
       p.valueFormat, p.supportsLut ? 1 : 0, p.xmlFolderTemplate,
       p.importHint, p.minAndroid, p.downloadUrl,
-    )
+    ])
   }
 
-  const insertDevice = db.prepare(`
-    INSERT OR IGNORE INTO devices (
+  const insertDeviceSql = `
+    INSERT INTO devices (
       id, name, brand, codename, release_year, sensor, sensor_family,
       sensor_size, isp_family, soc, recommended_port, supported_ports_json,
       aux_ids_json, aux_topology, noise_model_key, awb_model,
       interface_device, black_level, notes
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `)
+    ON CONFLICT (id) DO NOTHING
+  `
 
   for (const d of DEVICE_CATALOG) {
-    insertDevice.run(
+    await db.run(insertDeviceSql, [
       d.id, d.name, d.brand, d.codename, d.releaseYear, d.sensor,
       d.sensorFamily, d.sensorSize, d.ispFamily, d.soc, d.recommendedPort,
       JSON.stringify(d.supportedPorts), JSON.stringify(d.auxIds), d.auxTopology,
       d.noiseModelKey, d.awbModel, d.interfaceDevice, d.blackLevel, d.notes,
-    )
+    ])
   }
 
   const publicDir = path.resolve(process.cwd(), 'public')
@@ -1307,19 +1324,21 @@ export function seedDatabase(db: DatabaseSync): void {
     ? JSON.parse(fs.readFileSync(exifManifestPath, 'utf8'))
     : {}
 
-  const insertPreset = db.prepare(`
-    INSERT OR IGNORE INTO presets (
+  const insertPresetSql = `
+    INSERT INTO presets (
       id, slug, title, subtitle, category, style_cluster, author, user_id,
       version, port_id, port_name, source_device_id, compatibility_json,
       downloads, updated_at, aspect_ratio, width, height, before_src,
       after_src, description, tags_json, exif_json, curve_json,
       params_json, look_keys_json, look_vector_json, lut_reference, raw_config_filename
     ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 'real', ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `)
+    ON CONFLICT (id) DO NOTHING
+  `
 
-  REAL_CONFIGS.forEach((meta, idx) => {
+  for (let idx = 0; idx < REAL_CONFIGS.length; idx++) {
+    const meta = REAL_CONFIGS[idx]
     const filePath = path.join(configDir, meta.file)
-    if (!fs.existsSync(filePath)) return
+    if (!fs.existsSync(filePath)) continue
 
     const xmlText = fs.readFileSync(filePath, 'utf8')
     const parsed = parseGcamConfig(xmlText, meta.file)
@@ -1376,7 +1395,7 @@ export function seedDatabase(db: DatabaseSync): void {
       ...(realExif?.editedExternally ? ['lightroom-edited'] : meta.photo ? ['sooc'] : []),
     ]
 
-    insertPreset.run(
+    await db.run(insertPresetSql, [
       id,
       id,
       meta.title,
@@ -1413,18 +1432,29 @@ export function seedDatabase(db: DatabaseSync): void {
       JSON.stringify(parsed.lookVector),
       parsed.lutReference,
       `/real-configs/${meta.file}`,
-    )
-  })
+    ])
+  }
 }
 
 if (process.argv[1]?.includes('seed')) {
-  const db = getDb()
-  seedDatabase(db)
-  const counts = {
-    ports: (db.prepare('SELECT COUNT(*) as c FROM ports').get() as { c: number }).c,
-    devices: (db.prepare('SELECT COUNT(*) as c FROM devices').get() as { c: number }).c,
-    presets: (db.prepare('SELECT COUNT(*) as c FROM presets').get() as { c: number }).c,
-    withRealPhoto: (db.prepare("SELECT COUNT(*) as c FROM presets WHERE after_src != ''").get() as { c: number }).c,
-  }
-  console.log('Seeded real database:', counts)
+  ;(async () => {
+    const db = await getDbClient()
+    await seedDatabase(db)
+    const [portCnt, devCnt, presetCnt, photoCnt] = await Promise.all([
+      db.get<{ c: number | string }>('SELECT COUNT(*) as c FROM ports'),
+      db.get<{ c: number | string }>('SELECT COUNT(*) as c FROM devices'),
+      db.get<{ c: number | string }>('SELECT COUNT(*) as c FROM presets'),
+      db.get<{ c: number | string }>("SELECT COUNT(*) as c FROM presets WHERE after_src != ''"),
+    ])
+    console.log(`Seeded real database (${db.dialect}):`, {
+      ports: Number(portCnt?.c ?? 0),
+      devices: Number(devCnt?.c ?? 0),
+      presets: Number(presetCnt?.c ?? 0),
+      withRealPhoto: Number(photoCnt?.c ?? 0),
+    })
+    await db.close()
+  })().catch((err) => {
+    console.error('Seed failed:', err)
+    process.exit(1)
+  })
 }

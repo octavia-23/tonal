@@ -16,8 +16,10 @@ React 19 + Vite + Tailwind v4 + Framer Motion + Lenis
         │
         ▼  /api/*  (Vite dev proxy -> :3001, or single-server production build)
 Hono REST API (server/app.ts + server/index.ts)
-  ├── Built-in SQLite (node:sqlite DatabaseSync, WAL + FK + indexes)
-  │   └── PostgreSQL DDL mirror -> server/db/postgres.sql
+  ├── Dual-Engine DbClient (server/db/client.ts)
+  │   ├── Neon Serverless Postgres (@neondatabase/serverless) when DATABASE_URL is set
+  │   └── Node built-in SQLite (node:sqlite DatabaseSync, WAL + FK) locally & in tests
+  │   └── DDL mirror -> server/db/postgres.sql
   ├── GCam Parser (server/domain/gcamParser.ts)
   │   ├── Parses <map> (LMC/BSG/SGCam .xml) & <set> + nested lens <map> (AGC .agc)
   │   ├── Blocks DTD/XXE attacks, enforces 5 MB byte cap
@@ -56,18 +58,20 @@ npm run build                               # production bundle -> dist/
 npx tsx server/scripts/verifyRealConfigs.ts # verifies all 76 real .xml/.agc files
 ```
 
-## Deploy (Container / Persistent Node Host)
+## Deploy (Neon Postgres + Container)
 
-Because Tonal uses Node's built-in `node:sqlite` (`DatabaseSync`) and disk uploads (`UPLOAD_DIR`), deploy it on a **persistent Node container host** such as **Railway**, **Render**, or **Fly.io** (rather than serverless-only hosts like Vercel/Netlify):
+Tonal uses a unified async `DbClient` ([server/db/client.ts](server/db/client.ts)):
+- **Local dev / tests:** Zero-setup built-in `node:sqlite`.
+- **Production (`DATABASE_URL` set):** **Neon Serverless Postgres** (`@neondatabase/serverless`) — persists download counts, registered users, and preset metadata permanently across redeploys on free-tier container hosts (like Render Free) without Supabase's 7-day hard pause.
 
-1. Build & run using the included `Dockerfile` (uses `node:24-slim` and includes a `/api/health` `HEALTHCHECK`).
-2. Mount a persistent volume at `/data` (holds `DATABASE_PATH=/data/tonal.db` and `UPLOAD_DIR=/data/uploads`).
+1. Create a free Postgres database on [Neon](https://neon.tech) and copy its connection string.
+2. Deploy this repo on **Render**, **Railway**, or **Fly.io** (auto-detects `Dockerfile`, `node:24-slim`, includes `/api/health` check).
 3. Set environment variables (see `.env.example`):
    - `NODE_ENV=production`
    - `SESSION_SECRET=<64-char random hex>` *(required — server refuses to boot in production without it)*
-   - `DATABASE_PATH=/data/tonal.db`
-   - `UPLOAD_DIR=/data/uploads`
-   - `PORT` *(injected automatically by Railway/Render/Fly)*
+   - `DATABASE_URL=postgresql://...?sslmode=require` *(triggers Neon Postgres; tables and 94 real presets auto-seed on first boot)*
+   - `UPLOAD_DIR=/data/uploads` *(optional persistent volume if accepting user-uploaded images/configs)*
+   - `PORT` *(injected automatically by Render/Railway/Fly)*
 
 *Note: `public/real-photos/` (~24.7 MB) and `public/real-configs/` (~11.9 MB) are bundled directly into `dist/` and served with `Cache-Control` headers and `X-Content-Type-Options: nosniff`.*
 

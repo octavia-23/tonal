@@ -1,5 +1,4 @@
 import crypto from 'node:crypto'
-import type { DatabaseSync } from 'node:sqlite'
 import { Hono } from 'hono'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import { cors } from 'hono/cors'
@@ -11,6 +10,7 @@ import {
   verifyPassword,
   verifySessionToken,
 } from './auth'
+import { createSqliteClient, type DbClient } from './db/client'
 import { seedDatabase } from './db/seed'
 import type { DeviceRecord } from './domain/devices'
 import { extractSampleExif } from './domain/exif'
@@ -191,8 +191,9 @@ function createRateLimiter(maxRequests: number, windowMs: number) {
   }
 }
 
-export function createApiApp(db: DatabaseSync) {
-  seedDatabase(db)
+export async function createApiApp(dbInput: DbClient | import('node:sqlite').DatabaseSync) {
+  const db: DbClient = 'dialect' in dbInput ? dbInput : createSqliteClient(dbInput)
+  await seedDatabase(db)
 
   const app = new Hono()
 
@@ -206,16 +207,26 @@ export function createApiApp(db: DatabaseSync) {
   const authLimiter = createRateLimiter(20, 60_000)
 
   // ─── Health ───
-  app.get('/api/health', (c) => {
-    const devices = (db.prepare('SELECT COUNT(*) as c FROM devices').get() as { c: number }).c
-    const presets = (db.prepare('SELECT COUNT(*) as c FROM presets').get() as { c: number }).c
-    const ports = (db.prepare('SELECT COUNT(*) as c FROM ports').get() as { c: number }).c
-    return c.json({ ok: true, engine: 'sqlite', counts: { ports, devices, presets } })
+  app.get('/api/health', async (c) => {
+    const [devices, presets, ports] = await Promise.all([
+      db.get<{ c: number | string }>('SELECT COUNT(*) as c FROM devices'),
+      db.get<{ c: number | string }>('SELECT COUNT(*) as c FROM presets'),
+      db.get<{ c: number | string }>('SELECT COUNT(*) as c FROM ports'),
+    ])
+    return c.json({
+      ok: true,
+      engine: db.dialect,
+      counts: {
+        ports: Number(ports?.c ?? 0),
+        devices: Number(devices?.c ?? 0),
+        presets: Number(presets?.c ?? 0),
+      },
+    })
   })
 
   // ─── Ports ───
-  app.get('/api/ports', (c) => {
-    const rows = db.prepare('SELECT * FROM ports ORDER BY name ASC').all() as Record<string, unknown>[]
+  app.get('/api/ports', async (c) => {
+    const rows = await db.query<Record<string, unknown>>('SELECT * FROM ports ORDER BY name ASC')
     return c.json({
       ports: rows.map((r) => ({
         id: r.id,
@@ -225,7 +236,7 @@ export function createApiApp(db: DatabaseSync) {
         extension: r.extension,
         rootTag: r.root_tag,
         valueFormat: r.value_format,
-        supportsLut: Boolean(r.supports_lut),
+        supportsLut: Boolean(Number(r.supports_lut)),
         xmlFolderTemplate: r.xml_folder_template,
         importHint: r.import_hint,
         minAndroid: r.min_android,
@@ -235,13 +246,11 @@ export function createApiApp(db: DatabaseSync) {
   })
 
   // ─── Devices & Pooling ───
-  app.get('/api/devices', (c) => {
+  app.get('/api/devices', async (c) => {
     const sensorFamily = c.req.query('sensorFamily')
-    const rows = (
-      sensorFamily
-        ? db.prepare('SELECT * FROM devices WHERE sensor_family = ? ORDER BY release_year DESC, name ASC').all(sensorFamily)
-        : db.prepare('SELECT * FROM devices ORDER BY sensor_family ASC, release_year DESC, name ASC').all()
-    ) as unknown as DeviceRow[]
+    const rows = sensorFamily
+      ? await db.query<DeviceRow>('SELECT * FROM devices WHERE sensor_family = ? ORDER BY release_year DESC, name ASC', [sensorFamily])
+      : await db.query<DeviceRow>('SELECT * FROM devices ORDER BY sensor_family ASC, release_year DESC, name ASC')
 
     const devices = rows.map(rowToDevice)
     const familyMap = new Map<string, { sensorFamily: string; sensorSize: string; deviceCount: number; devices: string[] }>()
@@ -266,13 +275,13 @@ export function createApiApp(db: DatabaseSync) {
     })
   })
 
-  app.get('/api/devices/:id/pool', (c) => {
+  app.get('/api/devices/:id/pool', async (c) => {
     const deviceId = c.req.param('id')
-    const targetRow = db.prepare('SELECT * FROM devices WHERE id = ?').get(deviceId) as unknown as DeviceRow | undefined
+    const targetRow = await db.get<DeviceRow>('SELECT * FROM devices WHERE id = ?', [deviceId])
     if (!targetRow) return c.json({ error: 'Device not found' }, 404)
 
     const target = rowToDevice(targetRow)
-    const allRows = db.prepare('SELECT * FROM devices').all() as unknown as DeviceRow[]
+    const allRows = await db.query<DeviceRow>('SELECT * FROM devices')
     const allDevices = allRows.map(rowToDevice)
     const pool = poolCompatibleDevices(target, allDevices)
 
@@ -281,7 +290,7 @@ export function createApiApp(db: DatabaseSync) {
       ...pool.filter((m) => m.matchTier === 'exact-sensor').map((m) => m.device.name),
     ])
 
-    const presetRows = db.prepare('SELECT * FROM presets ORDER BY downloads DESC').all() as unknown as PresetRow[]
+    const presetRows = await db.query<PresetRow>('SELECT * FROM presets ORDER BY downloads DESC, id ASC')
     const compatiblePresets = presetRows
       .map(rowToPreset)
       .filter((p) =>
@@ -293,8 +302,8 @@ export function createApiApp(db: DatabaseSync) {
   })
 
   // ─── Style Clusters ───
-  app.get('/api/clusters', (c) => {
-    const rows = db.prepare('SELECT * FROM presets ORDER BY downloads DESC').all() as unknown as PresetRow[]
+  app.get('/api/clusters', async (c) => {
+    const rows = await db.query<PresetRow>('SELECT * FROM presets ORDER BY downloads DESC, id ASC')
     const presets = rows.map(rowToPreset)
     const clusterMap = new Map<string, typeof presets>()
     for (const p of presets) {
@@ -312,7 +321,7 @@ export function createApiApp(db: DatabaseSync) {
   })
 
   // ─── Presets Query & Search ───
-  app.get('/api/presets', (c) => {
+  app.get('/api/presets', async (c) => {
     const category = c.req.query('category')
     const port = c.req.query('port')
     const device = c.req.query('device')
@@ -339,13 +348,13 @@ export function createApiApp(db: DatabaseSync) {
 
     const orderBy =
       sort === 'recent'
-        ? 'created_at DESC, rowid ASC'
+        ? 'created_at DESC, id ASC'
         : sort === 'title'
           ? 'title ASC'
-          : 'downloads DESC, rowid ASC'
+          : 'downloads DESC, id ASC'
 
     const sql = `SELECT * FROM presets ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY ${orderBy}`
-    const rows = db.prepare(sql).all(...args) as unknown as PresetRow[]
+    const rows = await db.query<PresetRow>(sql, args)
 
     let presets = rows.map(rowToPreset)
 
@@ -359,9 +368,10 @@ export function createApiApp(db: DatabaseSync) {
     }
 
     if (sensorFamily && sensorFamily !== 'All') {
-      const famRows = db
-        .prepare('SELECT id, name FROM devices WHERE sensor_family = ?')
-        .all(sensorFamily) as { id: string; name: string }[]
+      const famRows = await db.query<{ id: string; name: string }>(
+        'SELECT id, name FROM devices WHERE sensor_family = ?',
+        [sensorFamily],
+      )
       const ids = new Set(famRows.map((f) => f.id))
       const names = new Set(famRows.map((f) => f.name))
       presets = presets.filter(
@@ -394,13 +404,13 @@ export function createApiApp(db: DatabaseSync) {
   })
 
   // ─── Single Preset w/ Similar Styles & Device Pool ───
-  app.get('/api/presets/:id', (c) => {
+  app.get('/api/presets/:id', async (c) => {
     const id = c.req.param('id')
-    const row = db.prepare('SELECT * FROM presets WHERE id = ? OR slug = ?').get(id, id) as unknown as PresetRow | undefined
+    const row = await db.get<PresetRow>('SELECT * FROM presets WHERE id = ? OR slug = ?', [id, id])
     if (!row) return c.json({ error: 'Preset not found' }, 404)
 
     const preset = rowToPreset(row)
-    const allRows = db.prepare('SELECT * FROM presets WHERE id != ?').all(row.id) as unknown as PresetRow[]
+    const allRows = await db.query<PresetRow>('SELECT * FROM presets WHERE id != ?', [row.id])
     const similarPresets = allRows
       .map(rowToPreset)
       .map((other) => ({
@@ -410,8 +420,8 @@ export function createApiApp(db: DatabaseSync) {
       .sort((a, b) => b.similarityScore - a.similarityScore)
       .slice(0, 4)
 
-    const deviceRow = db.prepare('SELECT * FROM devices WHERE id = ?').get(preset.sourceDeviceId) as unknown as DeviceRow | undefined
-    const allDeviceRows = db.prepare('SELECT * FROM devices').all() as unknown as DeviceRow[]
+    const deviceRow = await db.get<DeviceRow>('SELECT * FROM devices WHERE id = ?', [preset.sourceDeviceId])
+    const allDeviceRows = await db.query<DeviceRow>('SELECT * FROM devices')
     const pooledDevices = deviceRow
       ? poolCompatibleDevices(rowToDevice(deviceRow), allDeviceRows.map(rowToDevice)).slice(0, 6)
       : []
@@ -425,8 +435,8 @@ export function createApiApp(db: DatabaseSync) {
     const body = z.object({ otherId: z.string().min(1) }).safeParse(await c.req.json())
     if (!body.success) return c.json({ error: 'Provide { otherId }' }, 400)
 
-    const rowA = db.prepare('SELECT * FROM presets WHERE id = ?').get(aId) as unknown as PresetRow | undefined
-    const rowB = db.prepare('SELECT * FROM presets WHERE id = ?').get(body.data.otherId) as unknown as PresetRow | undefined
+    const rowA = await db.get<PresetRow>('SELECT * FROM presets WHERE id = ?', [aId])
+    const rowB = await db.get<PresetRow>('SELECT * FROM presets WHERE id = ?', [body.data.otherId])
     if (!rowA || !rowB) return c.json({ error: 'Preset not found' }, 404)
 
     const a = rowToPreset(rowA)
@@ -482,7 +492,7 @@ export function createApiApp(db: DatabaseSync) {
       const parsed = parseGcamConfig(xmlText, filename)
 
       // Suggest matching devices from real catalog based on hints
-      const allDevices = (db.prepare('SELECT * FROM devices').all() as unknown as DeviceRow[]).map(rowToDevice)
+      const allDevices = (await db.query<DeviceRow>('SELECT * FROM devices')).map(rowToDevice)
       const hintText = parsed.deviceHints.join(' ').toLowerCase()
       const suggestedDevices = hintText
         ? allDevices.filter(
@@ -494,7 +504,7 @@ export function createApiApp(db: DatabaseSync) {
         : []
 
       // Find nearest existing style matches
-      const existingPresets = (db.prepare('SELECT * FROM presets').all() as unknown as PresetRow[]).map(rowToPreset)
+      const existingPresets = (await db.query<PresetRow>('SELECT * FROM presets')).map(rowToPreset)
       const similar = existingPresets
         .map((p) => ({
           id: p.id,
@@ -521,8 +531,8 @@ export function createApiApp(db: DatabaseSync) {
     const parsed = schema.safeParse(await c.req.json())
     if (!parsed.success) return c.json({ error: 'Invalid merge payload' }, 400)
 
-    const pRow = db.prepare('SELECT * FROM presets WHERE id = ?').get(parsed.data.presetId) as unknown as PresetRow | undefined
-    const dRow = db.prepare('SELECT * FROM devices WHERE id = ?').get(parsed.data.deviceId) as unknown as DeviceRow | undefined
+    const pRow = await db.get<PresetRow>('SELECT * FROM presets WHERE id = ?', [parsed.data.presetId])
+    const dRow = await db.get<DeviceRow>('SELECT * FROM devices WHERE id = ?', [parsed.data.deviceId])
     if (!pRow || !dRow) return c.json({ error: 'Preset or device not found' }, 404)
 
     const preset = rowToPreset(pRow)
@@ -556,8 +566,8 @@ export function createApiApp(db: DatabaseSync) {
       .safeParse(await c.req.json())
     if (!body.success) return c.json({ error: 'Provide { deviceId, portId? }' }, 400)
 
-    const pRow = db.prepare('SELECT * FROM presets WHERE id = ?').get(id) as unknown as PresetRow | undefined
-    const dRow = db.prepare('SELECT * FROM devices WHERE id = ?').get(body.data.deviceId) as unknown as DeviceRow | undefined
+    const pRow = await db.get<PresetRow>('SELECT * FROM presets WHERE id = ?', [id])
+    const dRow = await db.get<DeviceRow>('SELECT * FROM devices WHERE id = ?', [body.data.deviceId])
     if (!pRow || !dRow) return c.json({ error: 'Preset or device not found' }, 404)
 
     const preset = rowToPreset(pRow)
@@ -577,19 +587,22 @@ export function createApiApp(db: DatabaseSync) {
       body.data.portId,
     )
 
-    db.prepare('UPDATE presets SET downloads = downloads + 1 WHERE id = ?').run(preset.id)
-    db.prepare(
+    await db.run('UPDATE presets SET downloads = downloads + 1 WHERE id = ?', [preset.id])
+    await db.run(
       'INSERT INTO download_events (preset_id, device_id, port_id, filename) VALUES (?, ?, ?, ?)',
-    ).run(preset.id, device.id, merged.targetPort.id, merged.filename)
+      [preset.id, device.id, merged.targetPort.id, merged.filename],
+    )
 
-    const updated = db.prepare('SELECT downloads FROM presets WHERE id = ?').get(preset.id) as {
-      downloads: number
-    }
+    const updated = await db.get<{ downloads: number | string }>(
+      'SELECT downloads FROM presets WHERE id = ?',
+      [preset.id],
+    )
+    const count = Number(updated?.downloads ?? 0)
 
     return c.json({
       ...merged,
-      downloadsCount: updated.downloads,
-      downloads: formatDownloads(updated.downloads),
+      downloadsCount: count,
+      downloads: formatDownloads(count),
     })
   })
 
@@ -620,7 +633,7 @@ export function createApiApp(db: DatabaseSync) {
         return c.json({ error: 'Config file exceeds maximum size (5 MB).' }, 413)
       }
 
-      const dRow = db.prepare('SELECT * FROM devices WHERE id = ?').get(deviceId) as unknown as DeviceRow | undefined
+      const dRow = await db.get<DeviceRow>('SELECT * FROM devices WHERE id = ?', [deviceId])
       if (!dRow) return c.json({ error: 'Selected device not found.' }, 400)
       const device = rowToDevice(dRow)
 
@@ -679,7 +692,7 @@ export function createApiApp(db: DatabaseSync) {
       const portSpec = getPortByIdOrName(parsed.detectedPort)
 
       // Auto-pool sibling devices sharing the exact same sensor family
-      const allDevices = (db.prepare('SELECT * FROM devices').all() as unknown as DeviceRow[]).map(rowToDevice)
+      const allDevices = (await db.query<DeviceRow>('SELECT * FROM devices')).map(rowToDevice)
       const siblings = poolCompatibleDevices(device, allDevices)
         .filter((m) => m.matchTier === 'exact-sensor')
         .map((m) => m.device.name)
@@ -697,7 +710,7 @@ export function createApiApp(db: DatabaseSync) {
 
       const session = verifySessionToken(getCookie(c, SESSION_COOKIE_NAME))
 
-      db.prepare(`
+      await db.run(`
         INSERT INTO presets (
           id, slug, title, subtitle, category, style_cluster, author, user_id,
           version, port_id, port_name, source_device_id, compatibility_json,
@@ -705,7 +718,7 @@ export function createApiApp(db: DatabaseSync) {
           after_src, description, tags_json, exif_json, curve_json,
           params_json, look_keys_json, look_vector_json, lut_reference, raw_config_filename
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'v1.0', ?, ?, ?, ?, 0, 'Just now', '4 / 3', 1200, 900, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
+      `, [
         id,
         id,
         title,
@@ -729,9 +742,10 @@ export function createApiApp(db: DatabaseSync) {
         JSON.stringify(parsed.lookVector),
         parsed.lutReference,
         storedConfig.key,
-      )
+      ])
 
-      const created = db.prepare('SELECT * FROM presets WHERE id = ?').get(id) as unknown as PresetRow
+      const created = await db.get<PresetRow>('SELECT * FROM presets WHERE id = ?', [id])
+      if (!created) return c.json({ error: 'Failed to reload created preset' }, 500)
       return c.json({ preset: rowToPreset(created), parsed, exif: exifResult }, 201)
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : 'Upload failed' }, 400)
@@ -787,19 +801,20 @@ export function createApiApp(db: DatabaseSync) {
       return c.json({ error: 'Username (2-24 chars), valid email, and password (8+ chars) required.' }, 400)
     }
 
-    const exists = db
-      .prepare('SELECT id FROM users WHERE username = ? OR email = ?')
-      .get(body.data.username, body.data.email.toLowerCase())
+    const exists = await db.get(
+      'SELECT id FROM users WHERE username = ? OR email = ?',
+      [body.data.username, body.data.email.toLowerCase()],
+    )
     if (exists) return c.json({ error: 'Username or email already registered.' }, 409)
 
     const userId = crypto.randomUUID()
     const pwHash = hashPassword(body.data.password)
-    db.prepare('INSERT INTO users (id, username, email, password_hash) VALUES (?, ?, ?, ?)').run(
+    await db.run('INSERT INTO users (id, username, email, password_hash) VALUES (?, ?, ?, ?)', [
       userId,
       body.data.username,
       body.data.email.toLowerCase(),
       pwHash,
-    )
+    ])
 
     const token = createSessionToken(userId, body.data.username)
     setCookie(c, SESSION_COOKIE_NAME, token, {
@@ -818,11 +833,10 @@ export function createApiApp(db: DatabaseSync) {
       .safeParse(await c.req.json())
     if (!body.success) return c.json({ error: 'Valid email and password required.' }, 400)
 
-    const user = db
-      .prepare('SELECT id, username, password_hash FROM users WHERE email = ?')
-      .get(body.data.email.toLowerCase()) as
-      | { id: string; username: string; password_hash: string }
-      | undefined
+    const user = await db.get<{ id: string; username: string; password_hash: string }>(
+      'SELECT id, username, password_hash FROM users WHERE email = ?',
+      [body.data.email.toLowerCase()],
+    )
     if (!user || !verifyPassword(body.data.password, user.password_hash)) {
       return c.json({ error: 'Invalid email or password.' }, 401)
     }
