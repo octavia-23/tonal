@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: tonal
+    runtime: docker
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: UPLOAD_DIR
+        value: /tmp/tonal-uploads
